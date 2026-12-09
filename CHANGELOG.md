@@ -1,1 +1,10 @@
+## [8.2.3](https://github.com/ivancarlosti/safestorage/compare/v8.2.2...v8.2.3) (2026-12-09)
+
+
+### Bug Fixes
+
+* **deps:** close the ten tar advisories with node-gyp 13 ([430bb1b](https://github.com/ivancarlosti/safestorage/commit/430bb1be5f55cda53d2d405342932984ae1cc386))
+* **deps:** fold the minimatch v11 copies onto 11.0.12 ([e7e44de](https://github.com/ivancarlosti/safestorage/commit/e7e44de0c952ba5bf8a580b5f3e7f69840f20e28))
+* **deps:** move glob to 14.0.9 to close the ignore brace DoS ([a9c1584](https://github.com/ivancarlosti/safestorage/commit/a9c158482c8542e410009446aee26d168f71701a))
+
 ## [8.2.2](https://github.com/ivancarlosti/safestorage/compare/v8.2.1...v8.2.2) (2026-11-30)
