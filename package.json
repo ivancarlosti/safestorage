@@ -32,8 +32,7 @@
 	],
 	"resolutions": {
 		"@react-stately/flags": "3.0.5",
-		"node-gyp": "^11.4.2",
-		"tar": "7.5.22",
+		"node-gyp": "^13.2.0",
 		"deepmerge-ts": "8.0.2",
 		"effect": "3.22.5",
 		"ajv@^6.12.4": "6.14.0",
