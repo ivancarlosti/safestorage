@@ -59,11 +59,19 @@ project does use, so each one is bumped instead of removed.
    new major (2026-11-30) that replaces the stream internals with hand-rolled
    iterators and moves to `path-scurry@4`, while every in-use consumer declares
    `^13.x`.
+3. `yarn install`, then exercise the exact `@fastify/static` call against a
+   real tree (`glob('**/**', { cwd, absolute: false, follow: true, nodir: true,
+   dot: false })`) to confirm the v14 minor keeps the same option semantics
+   (201 files in `docs/`, no directories, no dotfiles).
 
 ### Group 3 - `minimatch` (low, alert #260)
 
-1. Re-resolve the `minimatch@^11` descriptors onto `11.0.12` (latest v11) via
-   `yarn up`/`yarn dedupe`, so the lockfile keeps a single patched v11 entry.
+1. `yarn dedupe minimatch`: the three v11 descriptors (`^11.0.1` from
+   `@typescript-eslint/typescript-estree`, `^9.0.3 || ^10.1.2 || ^11.0.1` from
+   `eslint-plugin-import-x`, `^11.0.8` from `glob@14.0.9`) collapse onto one
+   `minimatch@11.0.12` entry (latest v11). `glob@14.0.9` had already pulled a
+   fresh 11.0.12 copy next to the 11.0.9 one in the previous batch, so the
+   lockfile ends this batch with a single patched v11 copy and no override.
 2. Leave `minimatch@3.1.5` (`@eslint/*`, `eslint-plugin-react`) and
    `minimatch@5.1.9` (`fs-jetpack`) untouched: both are outside the vulnerable
    range and depend on the v3/v5 CommonJS API.
@@ -87,18 +95,35 @@ project does use, so each one is bumped instead of removed.
   `@fastify/static@10` keeps the same behaviour; the only changes in that range
   are the `braceExpandMax` fix for `ignore` patterns and path-handling fixes.
 - **`minimatch` 11.0.9 -> 11.0.12** stays inside every declared range
-  (`^11.0.1`, `^11.0.2`); v11 already removed `makeRe`/the default export, which
-  the v11 consumers do not use (see `plans/2026-11-16-minimatch-advisory.md`).
+  (`^11.0.1`, `^11.0.8`); v11 already removed `makeRe`/the default export, which
+  the v11 consumers do not use (see `plans/2026-11-16-minimatch-advisory.md`),
+  and 11.0.10-11.0.12 only touch the shared matcher cache.
+- **Leftover consumers**: `minimatch@3.1.5` and `minimatch@5.1.9` keep the
+  vulnerable-range-free v3/v5 API. Forcing them onto v11 is not possible
+  without patching `@eslint/config-array`, `@eslint/eslintrc`,
+  `eslint-plugin-react` and `fs-jetpack`, and neither version is affected.
 
 ## 5. Verification
 
+Executed per batch (Yarn 4.1.1, Node 24.21.0):
+
 ```bash
-node .yarn/releases/yarn-4.1.1.cjs install --immutable
-node .yarn/releases/yarn-4.1.1.cjs lint
-node .yarn/releases/yarn-4.1.1.cjs build
-node .yarn/releases/yarn-4.1.1.cjs test
+node .yarn/releases/yarn-4.1.1.cjs install --immutable   # EXIT=0 (all batches)
+node .yarn/releases/yarn-4.1.1.cjs lint                  # EXIT=0, 2 packages
+node .yarn/releases/yarn-4.1.1.cjs build                 # EXIT=0, 4/4 tasks
+node .yarn/releases/yarn-4.1.1.cjs test                  # EXIT=0, 6 passing
 grep -n '^"tar@\|^"glob@\|^"minimatch@' yarn.lock
 ```
+
+Final lockfile state:
+
+| Entry | Resolved version | Reached via |
+|---|---|---|
+| `tar@npm:^8.0.2` | 8.1.5 | `node-gyp@13.2.0` (single consumer) |
+| `glob@npm:14.0.9` | 14.0.9 | `@fastify/static@10.1.6`, `rimraf@6.1.3` (override) |
+| `minimatch@npm:^11.0.1, ^11.0.8, ^9.0.3 \|\| ^10.1.2 \|\| ^11.0.1` | 11.0.12 | toolchain + glob |
+| `minimatch@npm:^3.1.2, ^3.1.5` | 3.1.5 | `@eslint/*`, `eslint-plugin-react` (out of range, v3 API) |
+| `minimatch@npm:^5.1.0` | 5.1.9 | `fs-jetpack` (out of range, v5 API) |
 
 After the push, `gh api repos/ivancarlosti/safestorage/dependabot/alerts`
 should report alerts #249, #250-#259 and #260 as `fixed` on the next Dependabot
