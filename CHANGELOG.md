@@ -1,3 +1,10 @@
+## [8.2.4](https://github.com/ivancarlosti/safestorage/compare/v8.2.3...v8.2.4) (2026-12-09)
+
+
+### Bug Fixes
+
+* **deps:** move cross-spawn to 7.1.2 for the Windows injection advisories ([fb784f4](https://github.com/ivancarlosti/safestorage/commit/fb784f44ba8382125612d8b27b1113e5da94232d)), closes [#261](https://github.com/ivancarlosti/safestorage/issues/261) [#262](https://github.com/ivancarlosti/safestorage/issues/262) [#263](https://github.com/ivancarlosti/safestorage/issues/263) [#6](https://github.com/ivancarlosti/safestorage/issues/6)
+
 ## [8.2.3](https://github.com/ivancarlosti/safestorage/compare/v8.2.2...v8.2.3) (2026-12-09)
 
 
