@@ -128,3 +128,28 @@ Final lockfile state:
 After the push, `gh api repos/ivancarlosti/safestorage/dependabot/alerts`
 should report alerts #249, #250-#259 and #260 as `fixed` on the next Dependabot
 run.
+
+## 6. Addendum - `cross-spawn` (alerts #261-#263)
+
+The re-scan triggered by the push picked up three advisories published the same
+minute (2026-12-09T14:09:34Z), unrelated to the three batches above but left
+open on the default branch, one of them `critical`:
+
+| Alert | Severity | Advisory | Vulnerable range | First patched |
+|---|---|---|---|---|
+| #261 | critical | command injection when spawning batch files | `>= 7.0.0, < 7.1.0`; `< 6.0.7` | 7.1.0 / 6.0.7 |
+| #262 | high | argument injection via backslashes before a quote | `>= 7.0.4, < 7.1.0`; `= 6.0.6` | 7.1.0 / 6.0.7 |
+| #263 | high | command injection when the command is not a plain name | `>= 7.0.0, < 7.1.1`; `< 6.0.8` | 7.1.1 / 6.0.8 |
+
+The tree carried `cross-spawn@7.0.6` only (`cross-env@10.1.0`, `eslint@9.39.5`
+and `foreground-child@3.3.1`, all declaring `^7.0.6`). Three resolutions from
+earlier rounds (`cross-spawn@^6.0.0` -> 6.0.6, `cross-spawn@^7.0.1` and
+`cross-spawn@^7.0.2` -> 7.0.6) no longer matched any descriptor, but they would
+have re-pinned the vulnerable versions if a dependency ever requested those
+ranges again, so they are deleted. A single `"cross-spawn": "^7.1.2"`
+resolution replaces them and the lockfile resolves `cross-spawn@7.1.2`, the
+latest 7.x (patched for all three advisories). `cross-spawn@8` is not used: it
+is a new major outside every consumer's `^7.0.6` range.
+
+Validated the same way as the other batches (`yarn install --immutable`,
+`yarn lint`, `yarn build`, `yarn test`).
