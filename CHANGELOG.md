@@ -1,3 +1,5 @@
+## [8.2.5](https://github.com/ivancarlosti/safestorage/compare/v8.2.4...v8.2.5) (2026-12-17)
+
 ## [8.2.4](https://github.com/ivancarlosti/safestorage/compare/v8.2.3...v8.2.4) (2026-12-09)
 
 
