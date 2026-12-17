@@ -3,7 +3,7 @@
 import { MessageType } from '@/types';
 import request from '@/lib/request';
 import { getToken } from './utils';
-import { revalidateTag } from 'next/cache';
+import { updateTag } from 'next/cache';
 
 /*
 	Bound to a uuid and used directly as a `<form action>`, so — as required by
@@ -19,7 +19,7 @@ export const regenerateThumbnail = async (uuid: string): Promise<void> => {
 			}
 		});
 
-		revalidateTag('files');
+		updateTag('files');
 	} catch {
 		// The files list is revalidated on success; failures have no dedicated UI here.
 	}
@@ -36,7 +36,7 @@ export const deleteFile = async (uuid: string) => {
 
 		if (error) return { message: error, type: MessageType.Error };
 
-		revalidateTag('files');
+		updateTag('files');
 
 		return { message: 'File deleted', type: MessageType.Success };
 	} catch (error: any) {
@@ -55,7 +55,7 @@ export const deleteFileAsAdmin = async (uuid: string) => {
 
 		if (error) return { message: error, type: MessageType.Error };
 
-		revalidateTag('files');
+		updateTag('files');
 
 		return { message: 'File deleted', type: MessageType.Success };
 	} catch (error: any) {
@@ -74,7 +74,7 @@ export const quarantineFile = async (uuid: string) => {
 
 		if (error) return { message: error, type: MessageType.Error };
 
-		revalidateTag('files');
+		updateTag('files');
 
 		return { message: 'File quarantined', type: MessageType.Success };
 	} catch (error: any) {
@@ -93,7 +93,7 @@ export const allowFile = async (uuid: string) => {
 
 		if (error) return { message: error, type: MessageType.Error };
 
-		revalidateTag('files');
+		updateTag('files');
 
 		return { message: 'File allowed', type: MessageType.Success };
 	} catch (error: any) {

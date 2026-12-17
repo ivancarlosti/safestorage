@@ -25,7 +25,7 @@ set -eu
 cd "$(dirname "$0")"
 
 IMAGE="${SAFESTORAGE_IMAGE:-ghcr.io/ivancarlosti/safestorage:latest}"
-DB_IMAGE="${SAFESTORAGE_DB_IMAGE:-mariadb:11.4}"
+DB_IMAGE="${SAFESTORAGE_DB_IMAGE:-mariadb:12.3.4}"
 PORT="${SAFESTORAGE_PORT:-24425}"
 ACCOUNT_LOGIN="${ACCOUNT_LOGIN:-owner@example.com}"
 ACCOUNT_PASSWORD="${ACCOUNT_PASSWORD:-safestorage-screenshots}"

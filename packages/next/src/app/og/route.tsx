@@ -3,7 +3,7 @@ import { ImageResponse } from 'next/og';
 import fetchRequest from '@/lib/request';
 import { SafeStorageDefaultLogo } from '@/components/svg/SafeStorageLogo';
 
-export const runtime = 'edge';
+export const runtime = 'nodejs';
 
 const size = {
 	width: 1200,

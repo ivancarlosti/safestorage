@@ -94,8 +94,8 @@ Prefer building from source, or want TLS/backup guidance? See [docs/deployment.m
 ## Tech stack
 
 -   **Backend** — [Fastify](https://fastify.dev) · [Prisma](https://www.prisma.io) + MariaDB/MySQL · Zod · `@napi-rs/blake-hash` · ffmpeg
--   **Frontend** — [Next.js 14](https://nextjs.org) (App Router) · React 18 · Tailwind CSS · Radix UI · TanStack Query · Jotai
--   **Infra** — Node 22 · nginx · supervisord · MariaDB/MySQL · Docker (multi-arch images on GHCR)
+-   **Frontend** — [Next.js 16](https://nextjs.org) (App Router) · React 19 · Tailwind CSS · Radix UI · TanStack Query · Jotai
+-   **Infra** — Node 26 · nginx · supervisord · MariaDB/MySQL · Docker (multi-arch images on GHCR)
 
 ## Contributing
 

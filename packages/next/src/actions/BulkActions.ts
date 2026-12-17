@@ -3,7 +3,7 @@
 import { MessageType } from '@/types';
 import request from '@/lib/request';
 import { getToken } from './utils';
-import { revalidateTag } from 'next/cache';
+import { updateTag } from 'next/cache';
 
 export const regenerateThumbnails = async (uuids: string[]) => {
 	try {
@@ -17,7 +17,7 @@ export const regenerateThumbnails = async (uuids: string[]) => {
 
 		if (error) return { message: error, type: MessageType.Error };
 
-		revalidateTag('files');
+		updateTag('files');
 		return {
 			message: `${uuids.length} ${uuids.length > 1 ? 'files' : 'file'} thumbnail${uuids.length > 1 ? 's' : ''} regenerated`,
 			type: MessageType.Success
@@ -40,7 +40,7 @@ export const deleteFiles = async (uuids: string[], type: string) => {
 
 		if (error) return { message: error, type: MessageType.Error };
 
-		revalidateTag('files');
+		updateTag('files');
 		return { message: `${uuids.length} ${uuids.length > 1 ? 'files' : 'file'} removed`, type: MessageType.Success };
 	} catch (error: any) {
 		return { message: error, type: MessageType.Error };
@@ -59,7 +59,7 @@ export const quarantineFiles = async (uuids: string[]) => {
 
 		if (error) return { message: error, type: MessageType.Error };
 
-		revalidateTag('files');
+		updateTag('files');
 		return {
 			message: `${uuids.length} ${uuids.length > 1 ? 'files' : 'file'} quarantined`,
 			type: MessageType.Success
@@ -81,7 +81,7 @@ export const unquarantineFiles = async (uuids: string[]) => {
 
 		if (error) return { message: error, type: MessageType.Error };
 
-		revalidateTag('files');
+		updateTag('files');
 		return { message: `${uuids.length} ${uuids.length > 1 ? 'files' : 'file'} allowed`, type: MessageType.Success };
 	} catch (error: any) {
 		return { message: error, type: MessageType.Error };

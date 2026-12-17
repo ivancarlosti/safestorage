@@ -2,8 +2,8 @@
 
 ## Requirements
 
--   **Node.js ≥ 22.19.0** (the Docker image uses Node 22; `jotai` 3 requires 22.12+, and `@scalar/fastify-api-reference` 1.76 pulls `@scalar/json-magic`/`undici`, which declare 22.19+).
--   **Yarn 4** — vendored in the repository (`.yarn/releases`) and pinned via `packageManager: yarn@4.1.1`, so just run `yarn` (Enable Corepack if your shell cannot find it: `corepack enable`).
+-   **Node.js ≥ 26.15.0** (the Docker image uses Node 26; `jotai` 3 and the Next.js 16 toolchain target modern Node LTS).
+-   **Yarn 4** — vendored in the repository (`.yarn/releases/yarn-4.1.1.cjs`) and pinned via `packageManager: yarn@4.1.1`. Use `yarn` when available, or run `node .yarn/releases/yarn-4.1.1.cjs <command>` directly (Node 26 no longer bundles Corepack).
 -   **MariaDB 10.5+ / MySQL 8** — reachable from your machine: installed locally, running in a container, or managed. See [Setup](#setup) for a one-liner that starts a throwaway server.
 -   **ffmpeg** — optional; only needed for video thumbnail generation (`ffmpeg` is bundled in the Docker image).
 
@@ -14,7 +14,7 @@ This is a Yarn 4 **monorepo** with these top-level parts:
 | Path                | Workspace              | Purpose                                                     |
 | ------------------- | ---------------------- | ----------------------------------------------------------- |
 | `packages/backend/` | `@safestorage/backend` | Fastify API, Prisma + MariaDB/MySQL, uploads, thumbnails, cron jobs. |
-| `packages/next/`    | `@safestorage/next`    | Next.js 14 App Router frontend (standalone output).         |
+| `packages/next/`    | `@safestorage/next`    | Next.js 16 App Router frontend (standalone output).         |
 | `packages/uploader-module/` | `@safestorage/uploader-module` | Server-side chunked upload handler (busboy).       |
 | `packages/uploader-client/` | `@safestorage/uploader-client` | Browser-side chunked upload client.                |
 | `container/`        | —                      | nginx + supervisord + entrypoint used by the Docker image.  |
@@ -46,7 +46,7 @@ Don't have a server yet? This starts a throwaway one on port 3306 that matches t
 docker run -d --name safestorage-dev-db -p 3306:3306 \
   -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=safestorage \
   -e MARIADB_USER=safestorage -e MARIADB_PASSWORD=safestorage \
-  mariadb:11.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+  mariadb:12.3.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
 ```
 
 The user has to be allowed to create the database (Prisma does that for you, so does the image's `MARIADB_DATABASE`).

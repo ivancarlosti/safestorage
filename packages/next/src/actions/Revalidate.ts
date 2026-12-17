@@ -1,7 +1,7 @@
 'use server';
 
-import { revalidateTag } from 'next/cache';
+import { updateTag } from 'next/cache';
 
 export const customRevalidateTag = async (tag: string) => {
-	revalidateTag(tag);
+	updateTag(tag);
 };

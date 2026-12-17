@@ -21,7 +21,7 @@ SafeStorage is a TypeScript monorepo that ships as a single container. This page
 | Path                | Contents                                                                                     |
 | ------------------- | -------------------------------------------------------------------------------------------- |
 | `packages/backend`  | Fastify API, Prisma schema + migrations, middleware, route modules, cron jobs, upload utils. |
-| `packages/next`     | Next.js 14 (App Router) frontend: pages, components, Jotai stores, TanStack Query, Tailwind. |
+| `packages/next`     | Next.js 16 (App Router) frontend: pages, components, Jotai stores, TanStack Query, Tailwind. |
 | `packages/uploader-module` | Server-side chunked/busboy upload handler (vendored, first-party).                    |
 | `packages/uploader-client` | Browser-side chunked upload client (vendored, first-party).                           |
 | `container`         | `nginx.conf`, `supervisord.conf`, `entrypoint.sh` and the `start-nginx.sh` readiness wrapper baked into the image. |
@@ -69,14 +69,14 @@ Cron jobs run in-process (`node-schedule`): nightly **statistics** collection an
 
 ## Frontend
 
-A Next.js 14 **App Router** application (`output: 'standalone'`):
+A Next.js 16 **App Router** application (`output: 'standalone'`):
 
 -   **`src/app`** — routes: home (`(home)`), auth (`(auth)`), dashboard, `a/…` (public albums), `compare/…`, `og/…` (Open Graph image generation).
 -   **`src/components`** — UI built on Tailwind CSS + Radix UI primitives for overlays and form controls, with `react-aria-components` supplying the accessible drag-and-drop dropzone and file-trigger primitives (which have no Radix equivalent), plus app-specific components (upload dropzone, image grid, file viewer).
 -   **`src/actions`** — server actions.
 -   **`src/lib`** — API client helpers and utilities.
 -   **`src/hooks`** — shared React hooks.
--   **`src/middleware.ts`** — routing/guard middleware.
+-   **`src/proxy.ts`** — routing/guard proxy.
 -   Content pages (privacy policy, terms, rules) are MDX, enabled by `@next/mdx` in `next.config.mjs`.
 
 Data fetching uses **TanStack Query**; client state uses **Jotai** (with `jotai-immer`). Uploads are handled by `@safestorage/uploader-client` (vendored in `packages/uploader-client`), which performs the chunked / pre-signed / multipart upload flows against the backend.

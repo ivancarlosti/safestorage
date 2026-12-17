@@ -1,7 +1,7 @@
 'use server';
 
 import type { ViewMode } from '@/types';
-import { revalidateTag } from 'next/cache';
+import { updateTag } from 'next/cache';
 import { MessageType } from '@/types';
 import request from '@/lib/request';
 import { getToken } from './utils';
@@ -36,8 +36,8 @@ export const updateAlbumSettings = async (_: any, form: FormData) => {
 
 		if (error) return { message: error, type: MessageType.Error };
 
-		revalidateTag('albums');
-		revalidateTag('album');
+		updateTag('albums');
+		updateTag('album');
 		return { message: 'Album updated', type: MessageType.Success };
 	} catch (error: any) {
 		return { message: error, type: MessageType.Error };
@@ -58,8 +58,8 @@ export const updateAlbumViewMode = async (uuid: string, viewMode: ViewMode) => {
 
 		if (error) return { message: error, type: MessageType.Error };
 
-		revalidateTag('albums');
-		revalidateTag('album');
+		updateTag('albums');
+		updateTag('album');
 		return { message: 'Album updated', type: MessageType.Success };
 	} catch (error: any) {
 		return { message: error, type: MessageType.Error };

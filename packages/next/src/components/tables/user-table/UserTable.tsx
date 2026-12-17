@@ -1,13 +1,13 @@
 'use client';
 
-import type { ColumnFiltersState, SortingState, VisibilityState } from '@tanstack/react-table';
+import type { ColumnFiltersState, SortingState, ColumnVisibilityState } from '@tanstack/react-table';
 import {
-	createColumnHelper,
 	getCoreRowModel,
 	getFilteredRowModel,
 	getSortedRowModel,
-	useReactTable
-} from '@tanstack/react-table';
+	legacyCreateColumnHelper as createColumnHelper,
+	useLegacyTable as useReactTable
+} from '@tanstack/react-table/legacy';
 import { useState, type PropsWithChildren } from 'react';
 import { formatBytes } from '@/lib/file';
 import { Badge } from '../../ui/badge';
@@ -19,7 +19,7 @@ import { DataTable } from '../DataTable';
 import Link from 'next/link';
 
 const columnHelper = createColumnHelper<UserWithCountAndQuota>();
-const columns = [
+const columns = columnHelper.columns([
 	columnHelper.accessor(row => row.username, {
 		id: 'username',
 		header: 'Username',
@@ -98,12 +98,12 @@ const columns = [
 		header: '',
 		cell: props => <UserTableActions user={props.row.original} />
 	})
-];
+]);
 
 export const UserTable = ({ data = [] }: PropsWithChildren<{ readonly data?: any | undefined }>) => {
 	const [sorting, setSorting] = useState<SortingState>([]);
 	const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
-	const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
+	const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({});
 	const table = useReactTable({
 		data,
 		columns,

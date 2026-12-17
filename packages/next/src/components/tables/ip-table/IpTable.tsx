@@ -1,13 +1,13 @@
 'use client';
 
-import type { ColumnFiltersState, SortingState, VisibilityState } from '@tanstack/react-table';
+import type { ColumnFiltersState, SortingState, ColumnVisibilityState } from '@tanstack/react-table';
 import {
-	createColumnHelper,
 	getCoreRowModel,
 	getFilteredRowModel,
 	getSortedRowModel,
-	useReactTable
-} from '@tanstack/react-table';
+	legacyCreateColumnHelper as createColumnHelper,
+	useLegacyTable as useReactTable
+} from '@tanstack/react-table/legacy';
 import { useState, type PropsWithChildren } from 'react';
 import { ArrowUpDown } from 'lucide-react';
 import { Button } from '../../ui/button';
@@ -23,7 +23,7 @@ interface IP {
 }
 
 const columnHelper = createColumnHelper<IP>();
-const columns = [
+const columns = columnHelper.columns([
 	columnHelper.display({
 		id: 'ip',
 		header: 'IP',
@@ -58,12 +58,12 @@ const columns = [
 			</div>
 		)
 	})
-];
+]);
 
 export const IpTable = ({ data = [] }: PropsWithChildren<{ readonly data?: any | undefined }>) => {
 	const [sorting, setSorting] = useState<SortingState>([]);
 	const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
-	const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
+	const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({});
 	const table = useReactTable({
 		data,
 		columns,

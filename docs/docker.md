@@ -115,7 +115,7 @@ docker compose down             # stop (data stays on disk)
     the Docker host (the compose file maps it through `extra_hosts`), so a
     database installed on the machine is reachable as
     `mysql://user:password@host.docker.internal:3306/safestorage`.
--   `docker-compose-bundle.yml` runs MariaDB 11 in a container next to the app
+-   `docker-compose-bundle.yml` runs MariaDB 12 in a container next to the app
     with its own `mariadb` volume. It ignores `DATABASE_URL` from `.env` and
     assembles its own connection string; change the credentials with the
     `MARIADB_*` variables instead.

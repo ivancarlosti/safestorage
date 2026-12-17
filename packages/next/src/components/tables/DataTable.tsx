@@ -9,18 +9,20 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import type { RowData, Table as TableType } from '@tanstack/react-table';
+import type { RowData } from '@tanstack/react-table';
+import type { CellData, TableFeatures } from '@tanstack/table-core';
+import type { LegacyTable as TableType } from '@tanstack/react-table/legacy';
 import { flexRender } from '@tanstack/react-table';
 import { cn } from '@/lib/utils';
 
 declare module '@tanstack/table-core' {
-	interface ColumnMeta<TData extends RowData, TValue> {
+	interface ColumnMeta<in out TFeatures extends TableFeatures, in out TData extends RowData, TValue extends CellData = CellData> {
 		/** Extra classes for every body cell of this column (e.g. compact padding). */
 		className?: string;
 	}
 }
 
-export const DataTable = ({
+export const DataTable = <TData extends RowData>({
 	table,
 	showColumnSelector = false,
 	mobileHiddenColumns = []
@@ -32,7 +34,7 @@ export const DataTable = ({
 	 */
 	readonly mobileHiddenColumns?: readonly string[];
 	readonly showColumnSelector?: boolean;
-	readonly table: TableType<any>;
+	readonly table: TableType<TData>;
 }>) => {
 	const isHiddenOnMobile = (columnId: string) => mobileHiddenColumns.includes(columnId);
 	// Columns hidden by the media query are still part of the table model.

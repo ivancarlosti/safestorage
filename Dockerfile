@@ -16,7 +16,7 @@
 # ---------------------------------------------------------------------------
 # Stage 1: build everything (backend dist, prisma client, Next.js standalone)
 # ---------------------------------------------------------------------------
-FROM node:22-alpine AS builder
+FROM node:26-alpine AS builder
 
 ARG VERSION=dev
 ARG COMMIT=unknown
@@ -45,6 +45,12 @@ ENV DATABASE_URL="mysql://placeholder:placeholder@localhost:3306/placeholder"
 # Yarn 4 is vendored in the repository (.yarn/releases) and pinned through
 # package.json#packageManager, so no extra download step is required.
 COPY . .
+
+# Node 26 images no longer bundle Corepack. The repository vendors Yarn 4 in
+# `.yarn/releases` (and pins it via `.yarnrc.yml`), so expose that release as
+# the `yarn` command without any extra download.
+RUN printf '#!/bin/sh\nexec node /app/.yarn/releases/yarn-4.1.1.cjs "$@"\n' > /usr/local/bin/yarn \
+ && chmod +x /usr/local/bin/yarn
 
 RUN yarn install --immutable
 
@@ -78,7 +84,7 @@ RUN yarn workspaces focus @safestorage/backend \
 # ---------------------------------------------------------------------------
 # Stage 2: runtime
 # ---------------------------------------------------------------------------
-FROM node:22-alpine AS runner
+FROM node:26-alpine AS runner
 
 ARG VERSION=dev
 ARG COMMIT=unknown

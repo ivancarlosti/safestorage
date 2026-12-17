@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidateTag } from 'next/cache';
+import { updateTag } from 'next/cache';
 import { MessageType } from '@/types';
 
 import request from '@/lib/request';
@@ -17,8 +17,8 @@ export const deleteAlbum = async (uuid: string) => {
 
 		if (error) return { message: error, type: MessageType.Error };
 
-		revalidateTag('files');
-		revalidateTag('albums');
+		updateTag('files');
+		updateTag('albums');
 		return { message: 'Album deleted', type: MessageType.Success };
 	} catch (error: any) {
 		return { message: error, type: MessageType.Error };
@@ -36,8 +36,8 @@ export const deleteAlbumAndFiles = async (uuid: string) => {
 
 		if (error) return { message: error, type: MessageType.Error };
 
-		revalidateTag('files');
-		revalidateTag('albums');
+		updateTag('files');
+		updateTag('albums');
 		return { message: 'Album and all files deleted', type: MessageType.Success };
 	} catch (error: any) {
 		return { message: error, type: MessageType.Error };
@@ -55,7 +55,7 @@ export const deleteLink = async (uuid: string, albumUuid: string) => {
 
 		if (error) return { message: error, type: MessageType.Error };
 
-		revalidateTag('links');
+		updateTag('links');
 		return { message: 'Link deleted', type: MessageType.Success };
 	} catch (error: any) {
 		return { message: error, type: MessageType.Error };

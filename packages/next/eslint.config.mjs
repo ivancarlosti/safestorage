@@ -26,8 +26,10 @@ export default [
 		...react.configs.flat.recommended,
 		name: 'safestorage/next/react',
 		files: ['**/*.{jsx,tsx}'],
-		// Carried over from the legacy `.eslintrc.json` `settings.react` block.
-		settings: { react: { version: 'detect' } },
+		// The React version is pinned explicitly instead of using `detect`:
+		// eslint-plugin-react 7.37 still calls the ESLint 10-removed
+		// `context.getFilename()` during detection.
+		settings: { react: { version: '19.3.1' } },
 		rules: {
 			...react.configs.flat.recommended.rules,
 			// `dangerouslySetInnerHTML` renders shiki's highlighted markup; every

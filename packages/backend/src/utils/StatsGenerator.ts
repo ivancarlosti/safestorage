@@ -50,7 +50,7 @@ export const getSystemInfo = async () => {
 	const cpuTemperature = await si.cpuTemperature();
 	const currentLoad = await si.currentLoad();
 	const mem = await si.mem();
-	const time = si.time();
+	const time = await si.time();
 
 	return {
 		Platform: `${os.platform} ${os.arch}`,
@@ -89,7 +89,7 @@ export const getSystemInfo = async () => {
 					}
 				: { value: null, type: Type.UNAVAILABLE },
 		Uptime: {
-			value: time.uptime,
+			value: time?.uptime ?? 0,
 			type: Type.TIME
 		}
 	};

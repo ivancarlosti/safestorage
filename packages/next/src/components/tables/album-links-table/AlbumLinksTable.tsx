@@ -1,13 +1,13 @@
 'use client';
 
-import type { ColumnFiltersState, SortingState, VisibilityState } from '@tanstack/react-table';
+import type { ColumnFiltersState, SortingState, ColumnVisibilityState } from '@tanstack/react-table';
 import {
-	createColumnHelper,
 	getCoreRowModel,
 	getFilteredRowModel,
 	getSortedRowModel,
-	useReactTable
-} from '@tanstack/react-table';
+	legacyCreateColumnHelper as createColumnHelper,
+	useLegacyTable as useReactTable
+} from '@tanstack/react-table/legacy';
 import { useState, type PropsWithChildren } from 'react';
 import { ArrowUpRightFromSquare } from 'lucide-react';
 import { DataTable } from '../DataTable';
@@ -17,7 +17,7 @@ import { AlbumLinksToggleAction } from './AlbumLinksToggleAction';
 import { LinkSettingsDialog } from './LinkSettingsDialog';
 
 const columnHelper = createColumnHelper<AlbumLink>();
-const columns = [
+const columns = columnHelper.columns([
 	columnHelper.accessor(row => row.views, {
 		id: 'views',
 		header: 'Views'
@@ -76,12 +76,12 @@ const columns = [
 			</div>
 		)
 	})
-];
+]);
 
 export const AlbumLinksTable = ({ data = [] }: PropsWithChildren<{ readonly data?: any | undefined }>) => {
 	const [sorting, setSorting] = useState<SortingState>([]);
 	const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
-	const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
+	const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({});
 
 	const table = useReactTable({
 		data,

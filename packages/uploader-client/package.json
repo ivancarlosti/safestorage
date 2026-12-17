@@ -19,9 +19,9 @@
 		"import": "./lib/index.js"
 	},
 	"devDependencies": {
-		"@types/node": "^20.1.0",
-		"typescript": "^5.9.3",
-		"vite": "^8.3.4",
+		"@types/node": "^26.6.12",
+		"typescript": "^6.0.3",
+		"vite": "^8.4.4",
 		"vite-plugin-dts": "^5.1.2"
 	},
 	"dependencies": {

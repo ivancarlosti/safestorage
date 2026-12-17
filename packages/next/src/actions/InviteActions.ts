@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidateTag } from 'next/cache';
+import { updateTag } from 'next/cache';
 import { MessageType } from '@/types';
 import request from '@/lib/request';
 import { getToken } from './utils';
@@ -21,7 +21,7 @@ export const createInvite = async (_: FormData): Promise<void> => {
 
 		if (error) return;
 
-		revalidateTag('invites');
+		updateTag('invites');
 	} catch {
 		// The invites list is revalidated on success; failures have no dedicated UI here.
 	}
@@ -41,7 +41,7 @@ export const revokeInvite = async (uuid: string) => {
 
 		if (error) return { message: error, type: MessageType.Error };
 
-		revalidateTag('invites');
+		updateTag('invites');
 		return { message: 'Invite revoked', type: MessageType.Success };
 	} catch (error: any) {
 		return { message: error, type: MessageType.Error };

@@ -6,15 +6,16 @@ import type {
 	RowData,
 	RowSelectionState,
 	SortingState,
-	VisibilityState
+	TableFeatures,
+	ColumnVisibilityState
 } from '@tanstack/react-table';
 import {
-	createColumnHelper,
 	getCoreRowModel,
 	getFilteredRowModel,
 	getSortedRowModel,
-	useReactTable
-} from '@tanstack/react-table';
+	legacyCreateColumnHelper as createColumnHelper,
+	useLegacyTable as useReactTable
+} from '@tanstack/react-table/legacy';
 import { useCallback, useMemo, useState, type PropsWithChildren } from 'react';
 import type { FilePropsType, FileWithIndex } from '@/types';
 import { ArrowDownToLineIcon, ArrowUpDown, ArrowUpRightFromSquare } from 'lucide-react';
@@ -29,14 +30,14 @@ import { useAtom } from 'jotai';
 import Link from 'next/link';
 
 declare module '@tanstack/table-core' {
-	interface TableMeta<TData extends RowData> {
+	interface TableMeta<in out TFeatures extends TableFeatures, in out TData extends RowData> {
 		isAdmin?: boolean;
 		type?: FilePropsType;
 	}
 }
 
 const columnHelper = createColumnHelper<FileWithIndex>();
-const columns = [
+const columns = columnHelper.columns([
 	columnHelper.display({
 		id: 'select',
 		header: ({ table }) => (
@@ -183,7 +184,7 @@ const columns = [
 			/>
 		)
 	})
-];
+]);
 
 export const FilesTable = ({
 	data = [],
@@ -193,7 +194,7 @@ export const FilesTable = ({
 	const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
 	// Only administrators list files that belong to other accounts, so the
 	// `Owner` and `Album` columns are pointless everywhere else.
-	const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({
+	const [columnVisibility, setColumnVisibility] = useState<ColumnVisibilityState>({
 		album: type === 'admin',
 		user: type === 'admin'
 	});
