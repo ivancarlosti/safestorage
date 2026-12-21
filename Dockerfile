@@ -68,7 +68,16 @@ RUN yarn workspace @safestorage/uploader-module build \
 
 # The backend is a yarn workspace: the generated Prisma client must exist before
 # `tsc` runs because the source imports the client and its types.
-RUN yarn workspace @safestorage/backend generate \
+#
+# TEMPORARY WORKAROUND (prisma/prisma#29464): when building linux/arm64 under
+# QEMU on an x86 runner, Node 26's optimizing WASM compiler corrupts the JSON
+# returned by Prisma's `getDmmf` step ("Unable to parse JSON"). Forcing the
+# Liftoff-only baseline compiler avoids it. The flag is not allowed in
+# NODE_OPTIONS, so it has to be passed to `node` directly. Revert both Prisma
+# invocations to `yarn workspace @safestorage/backend generate` once the
+# Prisma / Node WASM compiler issue is fixed (or builds run on native arm64).
+RUN yarn workspace @safestorage/backend exec \
+      node --liftoff-only ../../node_modules/prisma/build/index.js generate \
  && yarn workspace @safestorage/backend build
 
 # Next.js standalone output (server.js + the traced node_modules subtree).
@@ -78,7 +87,8 @@ RUN yarn workspace @safestorage/next build
 # carries its own node_modules, while the backend keeps everything it needs at
 # runtime (including the Prisma CLI that applies the migrations on start).
 RUN yarn workspaces focus @safestorage/backend \
- && yarn workspace @safestorage/backend generate \
+ && yarn workspace @safestorage/backend exec \
+      node --liftoff-only ../../node_modules/prisma/build/index.js generate \
  && mkdir -p /app/packages/backend/node_modules
 
 # ---------------------------------------------------------------------------
