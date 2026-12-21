@@ -7,16 +7,7 @@
 Upload files, get short links, organise them into albums, and keep everything on **your** hardware — or in your own S3 bucket.
 
 <!-- buttons -->
-[![Stars](https://img.shields.io/github/stars/ivancarlosti/safestorage?label=⭐%20Stars&color=gold&style=flat)](https://github.com/ivancarlosti/safestorage/stargazers)
-[![Watchers](https://img.shields.io/github/watchers/ivancarlosti/safestorage?label=Watchers&style=flat&color=red)](https://github.com/sponsors/ivancarlosti)
-[![Forks](https://img.shields.io/github/forks/ivancarlosti/safestorage?label=Forks&style=flat&color=ff69b4)](https://github.com/sponsors/ivancarlosti)
-[![Downloads](https://img.shields.io/github/downloads/ivancarlosti/safestorage/total?label=Downloads&color=success)](https://github.com/ivancarlosti/safestorage/releases)
-[![GitHub commit activity](https://img.shields.io/github/commit-activity/m/ivancarlosti/safestorage?label=Activity)](https://github.com/ivancarlosti/safestorage/pulse)
-[![GitHub Issues](https://img.shields.io/github/issues/ivancarlosti/safestorage?label=Issues&color=orange)](https://github.com/ivancarlosti/safestorage/issues)  
-[![License](https://img.shields.io/github/license/ivancarlosti/safestorage?label=License)](LICENSE)
-[![GitHub last commit](https://img.shields.io/github/last-commit/ivancarlosti/safestorage?label=Last%20Commit)](https://github.com/ivancarlosti/safestorage/commits)
-[![Security](https://img.shields.io/badge/Security-View%20Here-purple)](https://github.com/ivancarlosti/safestorage/security)
-[![Code of Conduct](https://img.shields.io/badge/Code%20of%20Conduct-2.1-4baaaa)](https://github.com/ivancarlosti/safestorage?tab=coc-ov-file)
+
 <!-- endbuttons -->
 
 <img src="docs/screenshots/dashboard.png" alt="The SafeStorage uploads dashboard: a grid of uploaded images with their generated thumbnails" width="880" />
