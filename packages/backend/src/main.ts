@@ -4,7 +4,7 @@ import { fastifyCookie } from '@fastify/cookie';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import fstatic from '@fastify/static';
-import type { FastifyError } from 'fastify';
+import type { FastifyError, FastifyRequest } from 'fastify';
 import fastify, { LogController } from 'fastify';
 import { jsonSchemaTransform } from 'fastify-type-provider-zod';
 import jetpack from 'fs-jetpack';
@@ -14,7 +14,9 @@ import { SETTINGS, loadSettings } from './structures/settings.js';
 import Docs from './utils/Docs.js';
 import { log, logError } from './utils/Logger.js';
 import Requirements from './utils/Requirements.js';
+import { cleanExpiredSessions } from './utils/Session.js';
 import { jumpstartStatistics } from './utils/StatsGenerator.js';
+import { isTrustedOrigin } from './utils/TrustedOrigins.js';
 import { startUpdateCheckSchedule } from './utils/UpdateCheck.js';
 import { applyUploadSecurityHeaders } from './utils/UploadSecurity.js';
 import { createConfiguredAccounts, VERSION } from './utils/Util.js';
@@ -92,6 +94,15 @@ const start = async () => {
 		parseOptions: {}
 	});
 
+	// Reject state-changing cookie-authenticated requests from untrusted origins (CSRF).
+	server.addHook('onRequest', async (req, res) => {
+		if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) return;
+		if (!req.headers.origin || !req.cookies.token) return;
+		if (!isTrustedOrigin(req.headers.origin, req)) {
+			return res.code(403).send({ message: 'Origin not allowed' });
+		}
+	});
+
 	// Route error handler
 	// eslint-disable-next-line promise/prefer-await-to-callbacks
 	server.setErrorHandler((error: FastifyError, _request, res) => {
@@ -133,24 +144,33 @@ const start = async () => {
 	});
 
 	await server.register(cors, {
-		origin: true,
-		credentials: true,
-		allowedHeaders: [
-			'Accept',
-			'Authorization',
-			'Connection',
-			'Cache-Control',
-			'X-Requested-With',
-			'Content-Type',
-			'albumUuid',
-			'albumlink',
-			'x-album-visitor',
-			'X-API-KEY',
-			// @safestorage/uploader headers
-			'safestorage-chunk-number',
-			'safestorage-chunks-total',
-			'safestorage-uuid'
-		]
+		delegator: (req: FastifyRequest) => {
+			const origin = req.headers.origin;
+			const trusted = isTrustedOrigin(origin, req);
+			return {
+				origin: trusted,
+				credentials: trusted,
+				methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+				allowedHeaders: [
+					'Accept',
+					'Authorization',
+					'Connection',
+					'Cache-Control',
+					'X-Requested-With',
+					'Content-Type',
+					'albumUuid',
+					'albumlink',
+					'x-album-visitor',
+					'X-API-KEY',
+					// @safestorage/uploader headers
+					'safestorage-chunk-number',
+					'safestorage-chunks-total',
+					'safestorage-uuid'
+				],
+				exposedHeaders: ['Retry-After'],
+				maxAge: 86_400
+			};
+		}
 	});
 
 	// Create the neccessary folders
@@ -206,6 +226,18 @@ const start = async () => {
 
 	// Start the server
 	await server.listen({ port: Number(SETTINGS.port), host: SETTINGS.host as string });
+
+	// Remove expired sessions regularly, without keeping the process alive.
+	setInterval(
+		async () => {
+			try {
+				await cleanExpiredSessions();
+			} catch (error) {
+				logError(server.log, 'Could not clean expired sessions', error);
+			}
+		},
+		60 * 60 * 1000
+	).unref();
 
 	// Uncomment this to generate a swagger.yml file with the OpenAPI documentation
 	// const yaml = server.swagger({ yaml: true });

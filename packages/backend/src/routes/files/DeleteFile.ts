@@ -6,6 +6,7 @@ import { http4xxErrorSchema } from '@/structures/schemas/HTTP4xxError.js';
 import { http5xxErrorSchema } from '@/structures/schemas/HTTP5xxError.js';
 import { responseMessageSchema } from '@/structures/schemas/ResponseMessage.js';
 import { fileOwnerWhere } from '@/utils/AlbumAccess.js';
+import { recordAuditLog } from '@/utils/AuditLogs.js';
 import { deleteFiles } from '@/utils/File.js';
 
 export const schema = {
@@ -61,6 +62,13 @@ export const run = async (req: RequestWithUser, res: FastifyReply) => {
 
 	// Remove the file from disk
 	await deleteFiles({ files: [file] });
+
+	await recordAuditLog({
+		action: 'file.deleted',
+		request: req,
+		targetType: 'file',
+		targetUuid: uuid
+	});
 
 	return res.send({
 		message: 'Successfully deleted the file'

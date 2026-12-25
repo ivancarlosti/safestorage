@@ -53,7 +53,7 @@ export const run = async (req: RequestWithUser, res: FastifyReply) => {
 		}
 	});
 
-	if (!files.length) {
+	if (!dbFiles.length) {
 		void res.notFound('No files found to delete');
 		return;
 	}

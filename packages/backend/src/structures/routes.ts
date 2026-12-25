@@ -4,6 +4,7 @@ import type { FastifyInstance, FastifyRequest, FastifyReply, HookHandlerDoneFunc
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import jetpack from 'fs-jetpack';
+import { recordAuditLogFromRequest } from '@/utils/AuditLogs.js';
 import { logError } from '@/utils/Logger.js';
 import { addSpaces } from '@/utils/Util.js';
 import type { RouteOptions } from './interfaces.js';
@@ -147,7 +148,33 @@ export default {
 					url: options.url,
 					preHandler: middlewares,
 					schema: route.schema ?? {},
-					handler: (req: FastifyRequest, res: FastifyReply) => route.run(req, res),
+					handler: async (req: FastifyRequest, res: FastifyReply) => {
+						const result = await route.run(req, res);
+
+						// Every successful administrative mutation is recorded in the audit trail.
+						if (
+							options.method.toUpperCase() !== 'GET' &&
+							res.statusCode < 400 &&
+							options.url.startsWith('/api/admin/')
+						) {
+							const params = (req.params ?? {}) as Record<string, unknown>;
+							const target = params.uuid ?? params.code ?? params.ip ?? params.id;
+							const targetUuid =
+								typeof target === 'string' || typeof target === 'number' ? String(target) : undefined;
+							const segments = options.url.split('/').filter(Boolean);
+							const targetType = segments[2];
+							void recordAuditLogFromRequest(
+								req,
+								`admin:${options.method.toUpperCase()} ${options.url}`,
+								{
+									...(targetType ? { targetType } : {}),
+									...(targetUuid ? { targetUuid } : {})
+								}
+							);
+						}
+
+						return result;
+					},
 					config: {
 						rateLimit: {
 							max: options.options?.rateLimit?.max ?? SETTINGS.rateLimitMax,

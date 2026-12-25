@@ -58,7 +58,7 @@ export default async function LoginPage() {
 				</div>
 
 				{registrationEnabled ? (
-					<RegisterForm />
+					<RegisterForm altchaEnabled={settings?.altchaEnabled} />
 				) : (
 					<div className="flex flex-col gap-2 text-center">
 						<p className="text-sm text-muted-foreground">

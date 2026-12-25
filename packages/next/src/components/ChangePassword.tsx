@@ -49,6 +49,8 @@ export const ChangePassword = () => {
 						id="newpassword"
 						name="newpassword"
 						type="password"
+						minLength={12}
+						placeholder="At least 12 characters"
 						autoCapitalize="none"
 						autoComplete="none"
 						autoCorrect="off"
@@ -61,6 +63,7 @@ export const ChangePassword = () => {
 						id="repassword"
 						name="repassword"
 						type="password"
+						minLength={12}
 						autoCapitalize="none"
 						autoComplete="none"
 						autoCorrect="off"

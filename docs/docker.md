@@ -52,7 +52,7 @@ container).
 The accounts declared in `ACCOUNT_LOGIN` (comma-separated emails; the first one
 becomes the `owner`) are created on the first boot. An instance that declares no
 account starts with no users at all and logs a warning; nothing is created
-implicitly (the old `ADMIN_PASSWORD` variable is gone). The reCAPTCHA v2 checkbox
+implicitly (the old `ADMIN_PASSWORD` variable is gone). The self-hosted ALTCHA proof-of-work widget
 of the login form is enabled in the web UI (**Admin → Settings → Users**) by
 setting the site key and the secret.
 

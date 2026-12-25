@@ -23,7 +23,7 @@ export interface Role {
 }
 
 export interface LocalStorageUser {
-	apiKey: string;
+	apiKey?: string | null;
 	roles: Role[];
 	token: string;
 	username: string;
@@ -125,7 +125,7 @@ export interface Settings {
 	metaTwitterHandle: string;
 	privacyPolicyPageContent: boolean;
 	publicMode: boolean;
-	recaptchaSiteKey?: string | undefined;
+	altchaEnabled: boolean;
 	rulesPageContent: boolean;
 	serveUploadsFrom: string;
 	serviceName: string;
@@ -183,6 +183,46 @@ export interface AlbumShareResponse {
 
 export type ViewMode = 'list' | 'thumbs';
 
+export interface ApiKey {
+	uuid: string;
+	name: string;
+	prefix: string;
+	start: string;
+	enabled: boolean;
+	expiresAt: string | null;
+	permissions: string[];
+	lastUsedAt: string | null;
+	createdAt: string;
+	editedAt: string | null;
+}
+
+export interface UserSession {
+	id: number;
+	ip: string | null;
+	userAgent: string | null;
+	current: boolean;
+	expiresAt: string;
+	lastRotatedAt: string | null;
+	createdAt: string;
+}
+
+export interface AuditLog {
+	id: number;
+	uuid: string;
+	action: string;
+	actorAuthMethod: string;
+	actorUserId: number | null;
+	actorApiKeyId: number | null;
+	targetType: string | null;
+	targetUuid: string | null;
+	metadata: unknown;
+	requestIp: string | null;
+	userAgent: string | null;
+	createdAt: string;
+	actor?: { uuid: string; username: string } | null;
+	apiKey?: { uuid: string; name: string; start: string } | null;
+}
+
 export const enum MessageType {
 	Uninitialized = -1,
 	Success,
@@ -195,7 +235,7 @@ export interface Tag {
 }
 
 export interface ApiUser {
-	apiKey: string;
+	apiKey?: string;
 	createdAt: string;
 	enabled?: string;
 	id: number;

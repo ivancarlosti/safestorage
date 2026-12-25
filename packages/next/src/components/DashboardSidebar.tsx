@@ -8,6 +8,7 @@ import {
 	Key,
 	Library,
 	Network,
+	ScrollText,
 	Settings2,
 	Tags,
 	UserPlus,
@@ -20,8 +21,36 @@ import { saveAs } from 'file-saver';
 import request from '@/lib/request';
 import { debug } from '@/lib/utils';
 import type { UpdateCheck } from '@/types';
-import { useEffect, useState } from 'react';
+import { type MouseEvent, useEffect, useState } from 'react';
 import { settingsAtom } from '@/lib/atoms/settings';
+
+const getShareXConfig = (event: MouseEvent<HTMLAnchorElement>) => {
+	event.preventDefault();
+	// API keys are hashed at rest and only shown once when created, so ask for one
+	// the user copied from Credentials → API keys.
+	// eslint-disable-next-line no-alert
+	const apiKey = window.prompt('Paste an API key created in Credentials → API keys:');
+	if (!apiKey) {
+		return;
+	}
+
+	const sharexFile = `{
+    "Version": "14.0.0",
+    "Name": "safestorage",
+    "DestinationType": "ImageUploader, FileUploader",
+    "RequestMethod": "POST",
+    "RequestURL": "${location.origin}/api/upload",
+    "Headers": {
+      "x-api-key": "${apiKey}"
+    },
+    "Body": "MultipartFormData",
+    "FileFormName": "file[]",
+    "URL": "{json:url}",
+    "ThumbnailURL": "{json:thumb}"
+  }`;
+	const sharexBlob = new Blob([sharexFile], { type: 'application/octet-binary' });
+	saveAs(sharexBlob, `${location.hostname}.sxcu`);
+};
 
 export function DashboardSidebar({ onClick }: { onClick?(): void }) {
 	const currentUser = useAtomValue(currentUserAtom);
@@ -47,32 +76,6 @@ export function DashboardSidebar({ onClick }: { onClick?(): void }) {
 		void checkForUpdates();
 	}, [currentUser?.roles]);
 
-	const getShareXConfig = async (event: any) => {
-		event.preventDefault();
-		if (!currentUser?.apiKey) {
-			// eslint-disable-next-line no-alert
-			window.alert('You need to generate an API key first!');
-			return;
-		}
-
-		const sharexFile = `{
-    "Version": "14.0.0",
-    "Name": "safestorage",
-    "DestinationType": "ImageUploader, FileUploader",
-    "RequestMethod": "POST",
-    "RequestURL": "${location.origin}/api/upload",
-    "Headers": {
-      "x-api-key": "${currentUser.apiKey}"
-    },
-    "Body": "MultipartFormData",
-    "FileFormName": "file[]",
-    "URL": "{json:url}",
-    "ThumbnailURL": "{json:thumb}"
-  }`;
-		const sharexBlob = new Blob([sharexFile], { type: 'application/octet-binary' });
-		saveAs(sharexBlob, `${location.hostname}.sxcu`);
-	};
-
 	return (
 		<>
 			<nav className="grid items-start gap-1" onClick={() => onClick?.()}>
@@ -97,6 +100,7 @@ export function DashboardSidebar({ onClick }: { onClick?(): void }) {
 					{currentSettings?.authMethod === 'account' ? (
 						<DashboardSidebarItem href="/dashboard/admin/invites" name="Invites" Icon={UserPlus} />
 					) : null}
+					<DashboardSidebarItem href="/dashboard/admin/audit" name="Audit log" Icon={ScrollText} />
 					<DashboardSidebarItem href="/dashboard/admin/statistics" name="Statistics" Icon={BarChart3} />
 				</nav>
 			) : null}
@@ -114,7 +118,7 @@ export function DashboardSidebar({ onClick }: { onClick?(): void }) {
 					href="#"
 					rel="noopener noreferrer"
 					className="text-sm font-medium link pl-4"
-					onClick={e => void getShareXConfig(e)}
+					onClick={getShareXConfig}
 				>
 					ShareX config
 				</a>

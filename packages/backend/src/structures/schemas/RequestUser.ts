@@ -11,7 +11,11 @@ export const requestUserSchema = z
 				})
 			)
 			.describe("The user's roles."),
-		apiKey: z.string().nullable().describe("The user's API key."),
+		apiKey: z
+			.string()
+			.nullable()
+			.optional()
+			.describe('Deprecated: API keys are managed separately and never returned in clear text.'),
 		passwordEditedAt: z.date().nullable().describe("The date and time the user's password was last edited.")
 	})
 	.describe('The user object.');

@@ -2,8 +2,11 @@ import type { FastifyRequest } from 'fastify';
 
 export interface RequestUser {
 	apiKey?: string | null | undefined;
+	apiKeyId?: number;
+	authMethod?: 'apiKey' | 'session' | 'system';
 	id: number;
 	passwordEditedAt: Date | null;
+	sessionId?: number;
 	roles: {
 		name: string;
 	}[];
@@ -13,6 +16,8 @@ export interface RequestUser {
 
 export interface RequestWithUser extends FastifyRequest {
 	user: RequestUser;
+	sessionId?: number;
+	sessionToken?: string;
 }
 
 export interface RequestWithOptionalUser extends FastifyRequest {
@@ -20,8 +25,6 @@ export interface RequestWithOptionalUser extends FastifyRequest {
 }
 
 export interface User {
-	apiKey: string;
-	apiKeyEditedAt: string;
 	createdAt: string;
 	editedAt: string;
 	enabled: boolean;
@@ -133,6 +136,7 @@ export interface Settings {
 	backgroundImageURL: string;
 	blockNoExtension: boolean;
 	blockedExtensions: string[];
+	altchaEnabled: boolean;
 	chunkSize: number;
 	chunkedUploadsTimeout: number;
 	defaultSortOrder: string;
@@ -157,8 +161,6 @@ export interface Settings {
 	publicMode: boolean;
 	rateLimitMax: number;
 	rateLimitWindow: number;
-	recaptchaSecretKey: string;
-	recaptchaSiteKey: string;
 	rulesPageContent: string;
 	saveDuplicatesToAlbum: boolean;
 	secret: string;

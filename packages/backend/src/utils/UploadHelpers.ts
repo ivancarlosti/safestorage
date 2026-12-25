@@ -1,8 +1,8 @@
-import JWT from 'jsonwebtoken';
 import prisma from '@/structures/database.js';
 import type { RequestUser } from '@/structures/interfaces.js';
 import { SETTINGS } from '@/structures/settings.js';
 import { albumAccessWhere } from '@/utils/AlbumAccess.js';
+import { findSessionByToken } from '@/utils/Session.js';
 
 export const authUser = async (authorization?: string | null) => {
 	if (!authorization) return null;
@@ -10,48 +10,18 @@ export const authUser = async (authorization?: string | null) => {
 	const token = authorization.split(' ')[1];
 	if (!token) throw new Error('Malformed authorization header');
 
-	let id;
-	let dateSigned;
+	const session = await findSessionByToken(token);
+	if (!session) throw new Error('Invalid token');
 
-	try {
-		const decoded = JWT.verify(token, SETTINGS.secret ?? '');
-		id = decoded.sub ?? null;
-		// @ts-ignore
-		dateSigned = decoded.iat ?? null;
-		if (!id) throw new Error('Invalid authorization');
-	} catch {
-		throw new Error('Invalid token');
-	}
-
-	const user = await prisma.users.findFirst({
-		where: {
-			id: id as unknown as number
-		},
-		select: {
-			id: true,
-			uuid: true,
-			username: true,
-			roles: {
-				select: {
-					name: true
-				}
-			},
-			apiKey: true,
-			passwordEditedAt: true
-		}
-	});
-
-	if (dateSigned && Number(user?.passwordEditedAt) > dateSigned) {
-		throw new Error('Expired token');
-	}
-
-	if (!user) throw new Error("User doesn't exist");
 	return {
-		id: user.id,
-		uuid: user.uuid,
-		username: user.username,
-		roles: user.roles,
-		apiKey: user.apiKey
+		id: session.user.id,
+		uuid: session.user.uuid,
+		username: session.user.username,
+		roles: session.user.roles,
+		apiKey: null,
+		passwordEditedAt: session.user.passwordEditedAt,
+		authMethod: 'session',
+		sessionId: session.id
 	} as RequestUser;
 };
 

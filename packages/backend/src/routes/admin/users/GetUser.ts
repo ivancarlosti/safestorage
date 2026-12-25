@@ -18,9 +18,7 @@ export const schema = {
 	response: {
 		200: z.object({
 			message: responseMessageSchema,
-			user: userAsAdminSchema.extend({
-				apiKeyEditedAt: z.date().describe('The date the user last edited their API key.')
-			})
+			user: userAsAdminSchema
 		}),
 		'4xx': http4xxErrorSchema,
 		'5xx': http5xxErrorSchema
@@ -54,8 +52,7 @@ export const run = async (req: FastifyRequest, res: FastifyReply) => {
 				}
 			},
 			createdAt: true,
-			editedAt: true,
-			apiKeyEditedAt: true
+			editedAt: true
 		}
 	});
 

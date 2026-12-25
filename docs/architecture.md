@@ -47,7 +47,7 @@ The backend is a plain Fastify server built around a small, explicit structure:
 -   **`structures/settings.ts`** — the `SETTINGS` singleton plus `SETTINGS_META` metadata; loaded from the database on boot. The stored `timezone` is applied to `process.env.TZ` on every (re)load, so log timestamps and the cron jobs follow the configured zone without a restart.
 -   **`structures/auth.ts`** — parses the authentication environment once (`AUTH_METHOD`, `ACCOUNT_*`, `KEYCLOAK_*`), so the rest of the backend only needs the booleans/values it exports. `validateAuthConfiguration()` returns the errors and warnings `Requirements` prints before the boot is stopped, which is how a misconfigured Keycloak setup fails fast.
 -   **`structures/schemas`** — reusable Zod schemas extended by route schemas.
--   **`utils/`** — file handling, thumbnails, S3/multipart helpers, logging, docs/OpenAPI definition, update check, JWT signing/verification and the reCAPTCHA check (`utils/Auth.ts`, which reads the keys stored in the settings), the YOURLS client (`utils/Shortener.ts`), and the OIDC client (`utils/Keycloak.ts`: discovery-free endpoint assembly, PKCE + state, code exchange, JWKS cache and `id_token` verification).
+-   **`utils/`** — file handling, thumbnails, S3/multipart helpers, logging, docs/OpenAPI definition, update check, hashed sessions (`utils/Session.ts`), hashed scoped API keys (`utils/ApiKeys.ts`), TOTP two-factor (`utils/TwoFactor.ts`), audit logs (`utils/AuditLogs.ts`), trusted-origin/CSRF checks (`utils/TrustedOrigins.ts`) and the self-hosted ALTCHA challenge (`utils/Altcha.ts`), the YOURLS client (`utils/Shortener.ts`), and the OIDC client (`utils/Keycloak.ts`: discovery-free endpoint assembly, PKCE + state, code exchange, JWKS cache and `id_token` verification).
 -   **`routes/`** — one module per endpoint, grouped by domain (`auth`, `auth/keycloak`, `user`, `album`, `files`, `tag`, `links`, `admin/*`, `health`).
 
 ### Request lifecycle
@@ -61,7 +61,7 @@ Rate limiting is applied globally (`@fastify/rate-limit`) with per-route overrid
 
 ### Data model
 
-Prisma with **MariaDB/MySQL**. The connection string lives in `DATABASE_URL` and is shared by the runtime and the CLI: `PrismaClient` gets the pure-JS `@prisma/adapter-mariadb` driver adapter (so no native module is compiled), and `packages/backend/prisma.config.ts` gives the same URL to `prisma migrate`. Models: `users`, `roles`, `files`, `quarantineFiles`, `albums`, `bans`, `links`, `settings`, `statistics`, `tags`, `invites`. Short URLs used to have their own `shortenedLinks` table; they now live on the YOURLS instance configured in the settings. Migrations live in `packages/backend/src/prisma/migrations` and are applied on container start. Tables are created as `utf8mb4` with the case-insensitive `utf8mb4_unicode_ci` collation, so `LIKE` keeps behaving the way it did on SQLite.
+Prisma with **MariaDB/MySQL**. The connection string lives in `DATABASE_URL` and is shared by the runtime and the CLI: `PrismaClient` gets the pure-JS `@prisma/adapter-mariadb` driver adapter (so no native module is compiled), and `packages/backend/prisma.config.ts` gives the same URL to `prisma migrate`. Models: `users`, `roles`, `files`, `quarantineFiles`, `albums`, `albumMembers`, `bans`, `links`, `settings`, `statistics`, `tags`, `invites`, `sessions`, `apiKeys`, `twoFactor`, `auditLogs`. Short URLs used to have their own `shortenedLinks` table; they now live on the YOURLS instance configured in the settings. Migrations live in `packages/backend/src/prisma/migrations` and are applied on container start. Tables are created as `utf8mb4` with the case-insensitive `utf8mb4_unicode_ci` collation, so `LIKE` keeps behaving the way it did on SQLite.
 
 ### Scheduled jobs
 
@@ -100,4 +100,4 @@ See [Deployment](deployment.md) for the full build/run details.
 | Database         | External MariaDB/MySQL server, reached through `DATABASE_URL`.               |
 | Runtime settings | `settings` table, cached in the `SETTINGS` singleton.                        |
 | Persistent data  | `/app/uploads` and `/app/logs` (bind mounts/volumes) + the database server.  |
-| Secrets          | JWT signing `secret` (settings) and the account passwords (`ACCOUNT_PASSWORD`, env, first boot only). |
+| Secrets          | Instance `secret` (settings, signs ALTCHA, 2FA keys and 2FA tokens) and the account passwords (`ACCOUNT_PASSWORD`, env, first boot only). |

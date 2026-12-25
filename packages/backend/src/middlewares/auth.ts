@@ -1,96 +1,53 @@
-import type { FastifyReply, HookHandlerDoneFunction } from 'fastify';
-import JWT from 'jsonwebtoken';
-import prisma from '@/structures/database.js';
-import type { RequestWithOptionalUser } from '@/structures/interfaces.js';
-import { SETTINGS } from '@/structures/settings.js';
+import type { FastifyReply, FastifyRequest, HookHandlerDoneFunction } from 'fastify';
+import { getBearerToken, setSessionCookie } from '@/utils/Cookies.js';
+import { findSessionByToken, rotateSessionToken, shouldRotateSession } from '@/utils/Session.js';
 
-interface Decoded {
-	iat: number;
-	sub: number;
-}
-
-export default (
-	req: RequestWithOptionalUser,
+// The route loader passes middleware options as the fourth positional argument.
+export default async (
+	req: FastifyRequest,
 	res: FastifyReply,
-	next: HookHandlerDoneFunction,
-	options?: { [index: number | string]: any }
+	// eslint-disable-next-line unicorn/prefer-options-parameter
+	_next?: HookHandlerDoneFunction,
+	options?: { optional?: boolean }
 ) => {
-	// We already authed in the apiKey middleware
-	if (req.user && req.headers['x-api-key']) {
-		next();
-		return;
-	}
+	// Already authenticated by the API key middleware.
+	if ((req as any).user && req.headers['x-api-key']) return;
 
-	const token = req.headers.authorization?.split(' ')[1] ?? req.cookies.token;
+	const bearerToken = getBearerToken(req.headers.authorization);
+	const cookieToken = (req as any).cookies?.token as string | undefined;
+	const token = bearerToken ?? cookieToken;
+
 	if (!token) {
-		if (options?.optional) {
-			next();
-			return;
-		}
-
+		if (options?.optional) return;
 		void res.unauthorized('No authorization header provided');
 		return;
 	}
 
-	// eslint-disable-next-line promise/prefer-await-to-callbacks
-	JWT.verify(token, SETTINGS.secret ?? '', async (error, decoded) => {
-		if (error) {
-			void res.unauthorized('Invalid token');
-			return;
-		}
+	const session = await findSessionByToken(token);
+	if (!session) {
+		void res.unauthorized('Invalid or expired session');
+		return;
+	}
 
-		const id = (decoded as Decoded | undefined)?.sub ?? null;
-		const dateSigned = (decoded as Decoded | undefined)?.iat ?? null;
-		if (!id) {
-			void res.unauthorized('Invalid authorization');
-			return;
-		}
+	let activeToken = token;
+	if (!bearerToken && cookieToken && shouldRotateSession(session)) {
+		const rotated = await rotateSessionToken(session.id);
+		activeToken = rotated.token;
+		setSessionCookie(res, rotated.token, rotated.expiresAt, req);
+	}
 
-		const user = await prisma.users.findFirst({
-			where: {
-				id
-			},
-			select: {
-				id: true,
-				uuid: true,
-				username: true,
-				enabled: true,
-				apiKey: true,
-				passwordEditedAt: true,
-				roles: {
-					select: {
-						name: true
-					}
-				}
-			}
-		});
+	(req as any).user = {
+		id: session.user.id,
+		uuid: session.user.uuid,
+		username: session.user.username,
+		roles: session.user.roles,
+		apiKey: null,
+		passwordEditedAt: session.user.passwordEditedAt,
+		authMethod: 'session',
+		sessionId: session.id
+	};
+	(req as any).sessionId = session.id;
+	(req as any).sessionToken = activeToken;
 
-		if (dateSigned && Number(user?.passwordEditedAt) > dateSigned) {
-			void res.unauthorized('Token expired');
-			return;
-		}
-
-		if (!user) {
-			void res.unauthorized("User doesn't exist");
-			return;
-		}
-
-		if (!user.enabled) {
-			void res.forbidden('User is disabled');
-			return;
-		}
-
-		req.user = {
-			id: user.id,
-			uuid: user.uuid,
-			username: user.username,
-			roles: user.roles,
-			apiKey: user.apiKey,
-			passwordEditedAt: user.passwordEditedAt
-		};
-		// The username is PII and the id is all that is needed to correlate
-		// the request with the rest of the log
-		req.log.debug(`Request from user ${user.id}`);
-		next();
-	});
+	req.log.debug(`Request from user ${session.user.id}`);
 };

@@ -21,7 +21,8 @@ const publicSettings = [
 	'useUrlShortener',
 	'privacyPolicyPageContent',
 	'termsOfServicePageContent',
-	'rulesPageContent'
+	'rulesPageContent',
+	'altchaEnabled'
 ];
 
 export const schema = {

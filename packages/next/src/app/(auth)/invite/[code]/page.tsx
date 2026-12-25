@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { RegisterForm } from '@/components/auth/RegisterForm';
 import { SafeStorageLogo } from '@/components/svg/SafeStorageLogo';
+import request from '@/lib/request';
 
 export const metadata: Metadata = {
 	title: 'You got an invite',
@@ -9,6 +10,10 @@ export const metadata: Metadata = {
 
 export default async function InvitePage({ params }: { readonly params: Promise<{ code: string }> }) {
 	const { code } = await params;
+	const { data: settings } = await request.get({
+		url: 'settings',
+		options: { next: { tags: ['settings'] } }
+	});
 
 	return (
 		<div className="container flex h-screen w-screen flex-col items-center justify-center">
@@ -22,7 +27,7 @@ export default async function InvitePage({ params }: { readonly params: Promise<
 					</p>
 				</div>
 
-				<RegisterForm code={code} />
+				<RegisterForm code={code} altchaEnabled={settings?.altchaEnabled} />
 
 				{/* <p className="px-8 text-center text-sm text-muted-foreground">
 					By clicking continue, you agree to our{' '}

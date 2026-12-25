@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { isKeycloakConfigured, isKeycloakMethod } from '@/structures/auth.js';
 import { http4xxErrorSchema } from '@/structures/schemas/HTTP4xxError.js';
 import { http5xxErrorSchema } from '@/structures/schemas/HTTP5xxError.js';
+import { clearSessionCookie } from '@/utils/Cookies.js';
 import { createLogoutUrl, getFrontendUrl } from '@/utils/Keycloak.js';
+import { deleteSessionByToken } from '@/utils/Session.js';
 
 export const schema = {
 	summary: 'Keycloak logout',
@@ -37,8 +39,10 @@ export const options = {
 	reached; the provider redirect is what allows the next sign-in to ask for
 	credentials again.
 */
-export const run = (_: FastifyRequest, res: FastifyReply) => {
-	res.clearCookie('token', { path: '/' });
+export const run = async (req: FastifyRequest, res: FastifyReply) => {
+	const token = (req as any).cookies?.token as string | undefined;
+	if (token) await deleteSessionByToken(token);
+	clearSessionCookie(res, req);
 
 	if (!isKeycloakMethod || !isKeycloakConfigured) return res.redirect(getFrontendUrl('/login'));
 

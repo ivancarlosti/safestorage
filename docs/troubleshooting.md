@@ -39,7 +39,7 @@ A page from the provider itself ("Invalid redirect URI") means `KEYCLOAK_REDIREC
 
 **The password form rejects a password I never set.** An `ACCOUNT_LOGIN` entry without a matching `ACCOUNT_PASSWORD` gets a random one. Log in with the password an admin sets in **Admin → Users** (or from the Credentials page) — after that, the `ACCOUNT_PASSWORD` value keeps working as a recovery credential.
 
-**`400 The reCAPTCHA validation failed`.** The site key/secret pair is configured but the browser produced no valid token: the Google script may be blocked by an extension or an upstream proxy, the page may have been submitted twice (tokens are single-use), or the keys are not a **v2** pair — a v3 key will not work, because the login form renders the v2 checkbox.
+**`400 The ALTCHA challenge is missing or invalid`.** The self-hosted proof-of-work widget did not run (for example because a script blocker or an old browser blocked Web Crypto/module scripts), the payload was already consumed by a previous request, or the challenge expired after 10 minutes. Reload the page and complete the checkbox again. No external captcha service is involved.
 
 **`401 No authorization header provided` / `Invalid token`.** There is no JWT cookie and no `Authorization` header. Send `Authorization: Bearer <token>` or the `token` cookie. Note that **changing your password invalidates every existing token**.
 

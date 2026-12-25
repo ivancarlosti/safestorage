@@ -5,6 +5,7 @@ import type { RequestWithUser } from '@/structures/interfaces.js';
 import { http4xxErrorSchema } from '@/structures/schemas/HTTP4xxError.js';
 import { http5xxErrorSchema } from '@/structures/schemas/HTTP5xxError.js';
 import { responseMessageSchema } from '@/structures/schemas/ResponseMessage.js';
+import { recordAuditLog } from '@/utils/AuditLogs.js';
 
 export const schema = {
 	summary: 'Delete album',
@@ -51,6 +52,13 @@ export const run = async (req: RequestWithUser, res: FastifyReply) => {
 			where: {
 				uuid
 			}
+		});
+
+		await recordAuditLog({
+			action: 'album.deleted',
+			request: req,
+			targetType: 'album',
+			targetUuid: uuid
 		});
 
 		return await res.send({

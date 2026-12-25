@@ -90,7 +90,7 @@ export default async function LoginPage({ searchParams }: { readonly searchParam
 					</div>
 				) : null}
 
-				{keycloakMethod ? <KeycloakLoginButton /> : <LoginForm recaptchaSiteKey={settings?.recaptchaSiteKey} />}
+				{keycloakMethod ? <KeycloakLoginButton /> : <LoginForm altchaEnabled={settings?.altchaEnabled} />}
 
 				{keycloakMethod ? null : (
 					<p className="px-8 text-center text-sm text-muted-foreground">

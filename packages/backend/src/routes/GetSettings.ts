@@ -52,10 +52,11 @@ export const schema = {
 			authMethod: z
 				.enum(['account', 'keycloak'])
 				.describe('How users sign in: with a local account or through the configured OIDC provider.'),
-			recaptchaSiteKey: z
-				.string()
-				.optional()
-				.describe('The reCAPTCHA site key the login form has to embed, when reCAPTCHA is enabled.')
+			altchaEnabled: z
+				.boolean()
+				.describe(
+					'Whether the self-hosted ALTCHA proof-of-work challenge is enabled on login and registration.'
+				)
 		})
 	}
 };
@@ -94,9 +95,6 @@ export const run = (_: RequestWithUser, res: FastifyReply) => {
 		anonymousUploadsEnabled: Boolean(SETTINGS.anonymousUploadsEnabled),
 		anonymousUploadsMaxSize: SETTINGS.anonymousUploadsMaxSize,
 		authMethod: AUTH_METHOD,
-		// The key is only useful (and only exposed) when the secret can verify the
-		// token, which is exactly when the login form has to render the widget.
-		recaptchaSiteKey:
-			SETTINGS.recaptchaSiteKey && SETTINGS.recaptchaSecretKey ? SETTINGS.recaptchaSiteKey : undefined
+		altchaEnabled: Boolean(SETTINGS.altchaEnabled)
 	});
 };

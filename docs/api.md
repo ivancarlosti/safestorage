@@ -20,23 +20,15 @@ Every route declares which middlewares it runs. The three relevant ones are:
 | ----------- | ----------------------------------------------------------------------------------------------- |
 | **Public**  | No credentials needed.                                                                          |
 | **API key** | Supply your key in the `X-API-KEY` request header.                                              |
-| **Auth**    | Supply a JWT — via the `token` cookie **or** an `Authorization: Bearer <jwt>` header.           |
+| **Auth**    | Supply an opaque session token — via the `token` cookie or an `Authorization: Bearer <token>` header. |
 | **Admin**   | Authenticated user must hold the `admin` role.                                                  |
 | **Owner**   | Authenticated user must hold the `owner` role (a sub-set of admin routes, e.g. promote/demote). |
 
-### JWT (browser / session)
+### Session (browser / API)
 
-`POST /api/auth/login` returns the token in the body **and** sets it as an `httpOnly` cookie named `token`:
+`POST /api/auth/login` verifies the self-hosted ALTCHA payload (`altcha` field), the email and password, and — when enabled — an authenticator or recovery code (`code` field after a `twoFactorRequired` response with a short-lived `twoFactorToken`). It sets an opaque session token in an `httpOnly`, `SameSite=Lax` cookie named `token` (`Secure` on HTTPS deployments) and returns it in the body too.
 
-```jsonc
-{
-	"message": "Successfully logged in.",
-	"token": "eyJhbGciOi...",
-	"user": { "id": 1, "uuid": "…", "username": "admin", "roles": [{ "name": "owner" }], "apiKey": "…" }
-}
-```
-
-The JWT is signed with the instance secret, is valid for **30 days**, and is invalidated automatically when the account's password changes. The credentials are the user's **email** — the `username` column stores it — and password; the older `username` body field is still accepted as an alias. When the instance runs with `AUTH_METHOD=keycloak` this endpoint is disabled: it answers `403` and the browser is expected to use the single sign-on routes below instead.
+Sessions are stored **hashed** in the database, last **7 days**, rotate automatically after half their lifetime, and can be listed and revoked with `/api/auth/sessions`; changing the password revokes the other sessions. The credentials are the user's **email** and password; the older `username` body field is still accepted as an alias. When the instance runs with `AUTH_METHOD=keycloak` this endpoint is disabled: it answers `403` and the browser uses the single sign-on routes below instead. Keycloak/OIDC sign-in bypasses local TOTP two-factor authentication because the identity provider authenticates the user.
 
 For programmatic use, send it either way:
 
@@ -50,13 +42,13 @@ curl -H "Authorization: Bearer $TOKEN" https://example.com/api/user/me
 
 ### API key (scripts / integrations)
 
-Each user has a permanent API key (regenerate it with `POST /api/auth/apikey/change`). Send it as:
+Each user can create multiple named, **scoped**, expiring API keys at **Credentials → API keys** (`GET/POST /api/auth/apikeys`, `POST /api/auth/apikeys/:uuid/edit`, `DELETE /api/auth/apikeys/:uuid`). Only the SHA-256 hash is stored; the plaintext `ss_…` key is shown once when created. Existing legacy keys are migrated hashed and keep working. Send a key as:
 
 ```bash
-curl -H "X-API-KEY: $API_KEY" https://example.com/api/files
+curl -H "X-API-KEY: $API_KEY" https://example.com/api/user/me
 ```
 
-An `X-API-KEY` authenticates the request on its own — no JWT required.
+Scopes are enforced per route (`files:read`, `files:write`, `files:upload`, `albums:read/write`, `tags:read/write`, `admin:read/write`, or `*`). `POST /api/auth/apikey/change` is kept as a deprecated single-key regeneration endpoint.
 
 ## Rate limiting
 
@@ -75,7 +67,7 @@ Errors use the standard HTTP status codes with a JSON body:
 { "message": "Wrong Username or Password", "statusCode": 401 }
 ```
 
-`401` = missing/invalid credentials, `403` = authenticated but forbidden (e.g. disabled account, non-admin), `404` = not found, `429` = rate limited. `POST /auth/login` additionally answers `400` when the reCAPTCHA token is missing or rejected.
+`401` = missing/invalid credentials, `403` = authenticated but forbidden (e.g. disabled account, non-admin, untrusted Origin with a session cookie), `404` = not found, `429` = rate limited or too many failed login/2FA attempts. `POST /auth/login` additionally answers `400` when the ALTCHA payload is missing, invalid or already used.
 
 The **Keycloak callback is the exception**: it is reached by the browser, so it never returns JSON. Every failure redirects to `/login?error=<code>`, where the code is one of `access_denied`, `email_not_verified`, `invalid_request`, `invalid_state`, `invalid_token`, `not_allowed`, `server_error` or `user_disabled` (or whatever the provider itself appended, which the page shows as a generic message).
 
@@ -93,20 +85,33 @@ Paths below are relative to `/api`.
 | GET    | `/version`       | Public | Backend version.                                                    |
 | GET    | `/settings`      | Public | Public instance settings (branding, feature flags, …).              |
 | GET    | `/settings/:key` | Public | A single setting. Authenticated users also see non-public settings. |
+| GET    | `/captcha/challenge` | Public | Returns a fresh self-hosted ALTCHA proof-of-work challenge. |
 
-`/settings` is also where a client discovers the authentication setup: `authMethod` is `account` or `keycloak`, and `recaptchaSiteKey` is present only when reCAPTCHA is enabled, in which case a login must include the token it produces.
+`/settings` is also where a client discovers the authentication setup: `authMethod` is `account` or `keycloak`, and `altchaEnabled` tells the login/registration forms whether to render the self-hosted ALTCHA widget.
 
 ### Auth
 
 | Method | Path                       | Access          | Description                                          |
 | ------ | -------------------------- | --------------- | ---------------------------------------------------- |
 | POST   | `/auth/register`           | Public (10/min) | Register a new account (may require an invite code). Only with `AUTH_METHOD=account`: with `keycloak` it answers `403` before the invite is even looked at. |
-| POST   | `/auth/login`              | Public (10/min) | Log in with email + password; returns a JWT and sets the `token` cookie. Only with `AUTH_METHOD=account`. |
+| POST   | `/auth/login`              | Public (10/min) | Log in with email + password (+ ALTCHA and optional 2FA code); creates a server-side session and sets the `token` cookie. Only with `AUTH_METHOD=account`. |
 | GET    | `/auth/keycloak/login`     | Public          | Start the single sign-on flow: redirects the browser to the configured provider. |
 | GET    | `/auth/keycloak/callback`  | Public          | The provider's redirect target: verifies the response, provisions the account if needed, sets the `token` cookie and redirects to the dashboard. Failures redirect to `/login?error=<code>`. |
 | GET    | `/auth/keycloak/logout`    | Public          | Clears the `token` cookie and redirects to the provider's end-session endpoint, which sends the browser back to `/login`. Without `AUTH_METHOD=keycloak` it only clears the cookie and redirects to `/login`. |
 | POST   | `/auth/password/change`    | Auth            | Change the authenticated user's password. Only with `AUTH_METHOD=account`; with `keycloak` it answers `403`, as the password belongs to the provider. |
-| POST   | `/auth/apikey/change`      | Auth            | Generate / replace the authenticated user's API key. Available with both methods. |
+| POST   | `/auth/logout`             | Public          | Revokes the current session and clears the cookie. |
+| GET    | `/auth/sessions`           | Auth (session)  | List active sessions with IP, user agent and current marker. |
+| DELETE | `/auth/sessions/:id`       | Auth (session)  | Revoke one of your sessions. |
+| POST   | `/auth/sessions/revoke-others` | Auth (session) | Revoke every other session of your account. |
+| GET    | `/auth/apikeys`            | Auth (session)  | List your scoped API keys (hashes only). |
+| POST   | `/auth/apikeys`            | Auth (session)  | Create a scoped API key (plaintext returned once). |
+| POST   | `/auth/apikeys/:uuid/edit` | Auth (session)  | Rename, enable/disable, change scopes/expiry of an API key. |
+| DELETE | `/auth/apikeys/:uuid`      | Auth (session)  | Delete an API key. |
+| GET    | `/auth/two-factor`         | Auth (session)  | Whether local TOTP 2FA is enabled. |
+| POST   | `/auth/two-factor/setup`   | Auth (session)  | Start TOTP setup and return QR/otpauth data. |
+| POST   | `/auth/two-factor/confirm` | Auth (session)  | Confirm setup and return one-time recovery codes. |
+| POST   | `/auth/two-factor/disable` | Auth (session)  | Disable local 2FA after verifying a code. |
+| POST   | `/auth/apikey/change`      | Auth (session)  | Deprecated: regenerate a single default API key. |
 
 ### User
 
@@ -194,6 +199,8 @@ The body is `{ "url": "https://example.com", "vanity": "optional-keyword" }` and
 ### Admin
 
 All routes below require the **admin** role, except the two marked **Owner**. Paths are under `/api/admin`.
+
+Administrative mutations are recorded in the audit trail, available at `GET /api/audit-logs` (admin, paginated/filterable by `action` and `search`).
 
 **Files**
 

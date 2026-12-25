@@ -118,9 +118,8 @@ const formSchema = z.object({
 		.refine(value => isValidTimezone(value), {
 			message: 'Please enter a valid IANA timezone, e.g. Europe/Berlin'
 		}),
-	// Users reCAPTCHA
-	recaptchaSiteKey: z.string().optional(),
-	recaptchaSecretKey: z.string().optional(),
+	// Users self-hosted ALTCHA
+	altchaEnabled: z.boolean().optional(),
 	defaultSortOrder: z.string().optional(),
 	// Legal
 	privacyPolicyPageContent: z.string().optional(),

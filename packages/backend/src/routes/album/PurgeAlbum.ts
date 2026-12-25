@@ -5,6 +5,7 @@ import type { RequestWithUser } from '@/structures/interfaces.js';
 import { http4xxErrorSchema } from '@/structures/schemas/HTTP4xxError.js';
 import { http5xxErrorSchema } from '@/structures/schemas/HTTP5xxError.js';
 import { responseMessageSchema } from '@/structures/schemas/ResponseMessage.js';
+import { recordAuditLog } from '@/utils/AuditLogs.js';
 import { deleteFiles } from '@/utils/File.js';
 
 export const schema = {
@@ -100,6 +101,14 @@ export const run = async (req: RequestWithUser, res: FastifyReply) => {
 		if (albumFiles) {
 			await deleteFiles({ files: albumFiles.files });
 		}
+
+		await recordAuditLog({
+			action: 'album.purged',
+			request: req,
+			targetType: 'album',
+			targetUuid: uuid,
+			metadata: { files: fileIds.length }
+		});
 
 		return await res.send({
 			message: 'Successfully deleted the album'

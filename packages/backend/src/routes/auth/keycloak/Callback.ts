@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { isKeycloakConfigured, isKeycloakEmailAllowed, isKeycloakMethod } from '@/structures/auth.js';
 import { http4xxErrorSchema } from '@/structures/schemas/HTTP4xxError.js';
 import { http5xxErrorSchema } from '@/structures/schemas/HTTP5xxError.js';
-import { AUTH_TOKEN_MAX_AGE, signAuthToken } from '@/utils/Auth.js';
+import { recordAuditLog } from '@/utils/AuditLogs.js';
+import { setSessionCookie } from '@/utils/Cookies.js';
 import {
 	consumePendingAuthorization,
 	exchangeCode,
@@ -12,6 +13,7 @@ import {
 	verifyIdToken
 } from '@/utils/Keycloak.js';
 import { logError } from '@/utils/Logger.js';
+import { createSession } from '@/utils/Session.js';
 
 export const schema = {
 	summary: 'Keycloak callback',
@@ -85,16 +87,29 @@ export const run = async (req: FastifyRequest, res: FastifyReply) => {
 		const user = await findOrCreateKeycloakUser(identity.email);
 		if (!user.enabled) return fail(res, 'user_disabled');
 
-		const token = signAuthToken(user.id);
+		/*
+			Single sign-on is authenticated by the identity provider, so a local
+			TOTP configuration is intentionally not challenged here: OIDC/Keycloak
+			overrides the local second factor. The user's 2FA record is left intact
+			for local password sign-ins.
+		*/
+		const session = await createSession({
+			userId: user.id,
+			ip: req.ip,
+			userAgent: req.headers['user-agent'] ?? null
+		});
+		setSessionCookie(res, session.token, session.expiresAt, req);
 
-		return res
-			.setCookie('token', token, {
-				expires: new Date(Date.now() + AUTH_TOKEN_MAX_AGE),
-				httpOnly: true,
-				path: '/',
-				sameSite: 'lax'
-			})
-			.redirect(getFrontendUrl('/dashboard'));
+		await recordAuditLog({
+			action: 'auth.login',
+			request: req,
+			actor: { userId: user.id, authMethod: 'keycloak' },
+			targetType: 'user',
+			targetUuid: user.uuid,
+			metadata: { provider: 'keycloak', twoFactorBypassed: true }
+		});
+
+		return res.redirect(getFrontendUrl('/dashboard'));
 	} catch (error) {
 		logError(req.log, 'The keycloak login failed', error);
 		return fail(res, 'server_error');

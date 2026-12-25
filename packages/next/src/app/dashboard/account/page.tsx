@@ -5,7 +5,9 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { ChangePassword } from '@/components/ChangePassword';
-import { RegenerateApiKey } from '@/components/RegenerateApiKey';
+import { ApiKeysManager } from '@/components/ApiKeysManager';
+import { TwoFactorSettings } from '@/components/TwoFactorSettings';
+import { SessionsManager } from '@/components/SessionsManager';
 import request from '@/lib/request';
 import { cookies } from 'next/headers';
 import type { LocalStorageUser, StorageQuota } from '@/types';
@@ -85,12 +87,10 @@ export default async function DashboardPage() {
 								<ChangePassword />
 							</>
 						) : null}
-					</div>
-					<div className="flex flex-col w-full">
-						<RegenerateApiKey apiKey={user?.apiKey} />
-						<Separator className="my-4" />
+
 						{quota ? (
 							<>
+								<Separator className="my-4" />
 								<span className="text-light-100">Storage quota</span>
 								<span className="text-light-100 flex flex-col gap-2">
 									<CategoryBar
@@ -105,6 +105,17 @@ export default async function DashboardPage() {
 								</span>
 							</>
 						) : null}
+					</div>
+					<div className="flex flex-col w-full gap-4">
+						<ApiKeysManager />
+						{passwordChangeEnabled ? (
+							<>
+								<Separator className="my-4" />
+								<TwoFactorSettings />
+							</>
+						) : null}
+						<Separator className="my-4" />
+						<SessionsManager />
 					</div>
 				</div>
 			</div>

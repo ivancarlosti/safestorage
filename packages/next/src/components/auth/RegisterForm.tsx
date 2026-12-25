@@ -10,10 +10,19 @@ import { buttonVariants } from '@/styles/button';
 import { useRouter } from 'next/navigation';
 import request from '@/lib/request';
 import { toast } from 'sonner';
+import { AltchaWidget } from './AltchaWidget';
 
-export const RegisterForm = ({ code }: { readonly code?: string }) => {
+export const RegisterForm = ({
+	code,
+	altchaEnabled = true
+}: {
+	readonly altchaEnabled?: boolean;
+	readonly code?: string;
+}) => {
 	const router = useRouter();
 	const [isLoading, setIsLoading] = useState(false);
+	const [altchaPayload, setAltchaPayload] = useState('');
+	const [captchaNonce, setCaptchaNonce] = useState(0);
 
 	async function onSubmit(data: FormData) {
 		setIsLoading(true);
@@ -33,7 +42,8 @@ export const RegisterForm = ({ code }: { readonly code?: string }) => {
 				url: 'auth/register',
 				body: {
 					email,
-					password
+					password,
+					altcha: altchaPayload
 				}
 			};
 
@@ -48,12 +58,14 @@ export const RegisterForm = ({ code }: { readonly code?: string }) => {
 
 			if (error) {
 				toast.error(error);
+				setCaptchaNonce(nonce => nonce + 1);
 				return;
 			}
 
 			router.push('/login');
 		} catch (error: any) {
 			toast.error(error);
+			setCaptchaNonce(nonce => nonce + 1);
 		} finally {
 			setIsLoading(false);
 		}
@@ -87,11 +99,12 @@ export const RegisterForm = ({ code }: { readonly code?: string }) => {
 						<Input
 							id="password"
 							name="password"
-							placeholder="Password"
+							placeholder="Password (12+ characters)"
 							type="password"
 							autoCapitalize="none"
-							autoComplete="password"
+							autoComplete="new-password"
 							autoCorrect="off"
+							minLength={12}
 							readOnly={isLoading}
 							required
 						/>
@@ -106,13 +119,19 @@ export const RegisterForm = ({ code }: { readonly code?: string }) => {
 							placeholder="Repeat password"
 							type="password"
 							autoCapitalize="none"
-							autoComplete="password"
+							autoComplete="new-password"
 							autoCorrect="off"
+							minLength={12}
 							readOnly={isLoading}
 							required
 						/>
 					</div>
-					<button type="submit" className={cn(buttonVariants())} disabled={isLoading}>
+					<AltchaWidget enabled={altchaEnabled} onPayload={setAltchaPayload} resetKey={captchaNonce} />
+					<button
+						type="submit"
+						className={cn(buttonVariants())}
+						disabled={isLoading || (altchaEnabled && !altchaPayload)}
+					>
 						{isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
 						Register
 					</button>

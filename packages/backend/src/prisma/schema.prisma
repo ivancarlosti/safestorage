@@ -14,14 +14,87 @@ model users {
 	password String
 	enabled Boolean @default(true)
 	storageQuota String @default("0")
-	apiKey String? @unique
 	passwordEditedAt DateTime?
-	apiKeyEditedAt DateTime?
 	createdAt DateTime @default(now())
 	editedAt DateTime?
 	files files[]
 	roles roles[]
 	albumMembers albumMembers[]
+	sessions sessions[]
+	apiKeys apiKeys[]
+	twoFactor twoFactor?
+	auditLogs auditLogs[]
+}
+
+model sessions {
+	id Int @id @default(autoincrement())
+	uuid String @unique
+	userId Int
+	tokenHash String @unique
+	ip String? @db.VarChar(255)
+	userAgent String? @db.Text
+	expiresAt DateTime
+	lastRotatedAt DateTime?
+	createdAt DateTime @default(now())
+	updatedAt DateTime @updatedAt
+	user users @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+	@@index([userId])
+}
+
+model apiKeys {
+	id Int @id @default(autoincrement())
+	uuid String @unique
+	userId Int
+	name String @db.VarChar(255) @default("")
+	keyHash String @unique
+	prefix String @db.VarChar(32) @default("")
+	start String @db.VarChar(64) @default("")
+	enabled Boolean @default(true)
+	expiresAt DateTime?
+	permissions String? @db.Text
+	lastUsedAt DateTime?
+	createdAt DateTime @default(now())
+	editedAt DateTime?
+	user users @relation(fields: [userId], references: [id], onDelete: Cascade)
+	auditLogs auditLogs[]
+
+	@@index([userId])
+}
+
+model twoFactor {
+	userId Int @id
+	encryptedSecret String @db.Text
+	recoveryHashes String @db.Text
+	enabled Boolean @default(false)
+	lastUsedStep Int?
+	setupExpiresAt DateTime?
+	createdAt DateTime @default(now())
+	updatedAt DateTime @updatedAt
+	user users @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model auditLogs {
+	id Int @id @default(autoincrement())
+	uuid String @unique
+	action String @db.VarChar(255)
+	actorAuthMethod String @db.VarChar(32) @default("system")
+	actorUserId Int?
+	actorApiKeyId Int?
+	targetType String? @db.VarChar(64)
+	targetUuid String? @db.VarChar(191)
+	metadata String? @db.Text
+	requestIp String? @db.VarChar(255)
+	userAgent String? @db.Text
+	createdAt DateTime @default(now())
+	actor users? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+	actorApiKey apiKeys? @relation(fields: [actorApiKeyId], references: [id], onDelete: SetNull)
+
+	@@index([action])
+	@@index([actorUserId])
+	@@index([actorApiKeyId])
+	@@index([targetType])
+	@@index([createdAt])
 }
 
 model roles {
@@ -177,8 +250,7 @@ model settings {
 	smtpUser String @default("")
 	smtpPassword String @default("")
 	smtpFrom String @default("")
-	recaptchaSiteKey String @default("")
-	recaptchaSecretKey String @default("")
+	altchaEnabled Boolean @default(true)
 }
 
 model statistics {

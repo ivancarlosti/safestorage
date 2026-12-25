@@ -37,6 +37,7 @@
 		"@tanstack/react-table": "^9.3.1",
 		"@tremor/react": "^3.18.7",
 		"@zoom-image/react": "^0.6.2",
+		"altcha": "^3.9.2",
 		"class-variance-authority": "^0.7.1",
 		"clsx": "^2.1.1",
 		"cmdk": "^1.1.1",

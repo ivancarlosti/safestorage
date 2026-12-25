@@ -9,6 +9,9 @@ import { http4xxErrorSchema } from '@/structures/schemas/HTTP4xxError.js';
 import { http5xxErrorSchema } from '@/structures/schemas/HTTP5xxError.js';
 import { responseMessageSchema } from '@/structures/schemas/ResponseMessage.js';
 import { SETTINGS } from '@/structures/settings.js';
+import { verifyAltchaPayload } from '@/utils/Altcha.js';
+import { recordAuditLog } from '@/utils/AuditLogs.js';
+import { validatePasswordPolicy } from '@/utils/Auth.js';
 import { logError } from '@/utils/Logger.js';
 
 export const schema = {
@@ -21,7 +24,8 @@ export const schema = {
 	body: z.object({
 		email: z.string().describe('The email of the user, which is also the login.'),
 		username: z.string().optional().describe('Deprecated alias of `email`.'),
-		password: z.string().describe('The password of the user.')
+		password: z.string().describe('The password of the user.'),
+		altcha: z.string().optional().describe('The base64 ALTCHA payload when the challenge is enabled.')
 	}),
 	response: {
 		200: z.object({
@@ -51,6 +55,12 @@ export const run = async (req: FastifyRequest, res: FastifyReply) => {
 		return;
 	}
 
+	const { altcha } = req.body as { altcha?: string };
+	if (!(await verifyAltchaPayload(altcha))) {
+		void res.badRequest('The ALTCHA challenge is missing or invalid');
+		return;
+	}
+
 	let foundInvite = null;
 
 	const invite = req.headers.invite as string;
@@ -77,7 +87,7 @@ export const run = async (req: FastifyRequest, res: FastifyReply) => {
 		}
 	}
 
-	const body = req.body as { email?: string; password?: string; username?: string };
+	const body = req.body as { altcha?: string; email?: string; password?: string; username?: string };
 	// `username` is kept as an alias for older clients; both are the user's email.
 	const email = normalizeEmail(body.email ?? body.username ?? '');
 	const { password } = body;
@@ -98,8 +108,9 @@ export const run = async (req: FastifyRequest, res: FastifyReply) => {
 		return;
 	}
 
-	if (password.length < 6 || password.length > 64) {
-		void res.badRequest('Password must have 6-64 characters');
+	const passwordError = validatePasswordPolicy(password);
+	if (passwordError) {
+		void res.badRequest(passwordError);
 		return;
 	}
 
@@ -139,6 +150,14 @@ export const run = async (req: FastifyRequest, res: FastifyReply) => {
 		select: {
 			id: true
 		}
+	});
+
+	await recordAuditLog({
+		action: 'auth.register',
+		request: req,
+		actor: { userId: user.id, authMethod: 'password' },
+		targetType: 'user',
+		targetUuid: userUuid
 	});
 
 	// Album invites also give the new account access to the album they were invited to

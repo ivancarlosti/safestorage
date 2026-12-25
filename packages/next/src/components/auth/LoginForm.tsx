@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSetAtom } from 'jotai';
 import { Loader2 } from 'lucide-react';
@@ -11,50 +11,65 @@ import { Label } from '@/components/ui/label';
 import { buttonVariants } from '@/styles/button';
 import request from '@/lib/request';
 import { toast } from 'sonner';
-import { ReCaptcha, type ReCaptchaHandle } from './ReCaptcha';
+import { AltchaWidget } from './AltchaWidget';
 
-export const LoginForm = ({ recaptchaSiteKey }: { readonly recaptchaSiteKey?: string | undefined }) => {
+export const LoginForm = ({ altchaEnabled }: { readonly altchaEnabled?: boolean | undefined }) => {
 	const router = useRouter();
 	const [isLoading, setIsLoading] = useState<boolean>(false);
-	const [recaptchaToken, setRecaptchaToken] = useState<string>('');
-	const recaptchaRef = useRef<ReCaptchaHandle>(null);
+	const [altchaPayload, setAltchaPayload] = useState<string>('');
+	const [captchaNonce, setCaptchaNonce] = useState<number>(0);
+	const [twoFactorRequired, setTwoFactorRequired] = useState<boolean>(false);
+	const [twoFactorToken, setTwoFactorToken] = useState<string>('');
 	const setCurrentUser = useSetAtom(currentUserAtom);
 
-	// The API only exposes a site key when the instance configured both halves of
-	// the captcha, so its presence is what turns the widget on.
-	const recaptchaEnabled = Boolean(recaptchaSiteKey);
+	const captchaEnabled = altchaEnabled !== false;
 
 	async function onSubmit(data: FormData) {
 		setIsLoading(true);
 
 		try {
+			const body: Record<string, string> = {
+				email: data.get('email') as string,
+				password: data.get('password') as string
+			};
+			if (twoFactorRequired && !twoFactorToken) {
+				toast.error('The two-factor sign-in expired, please submit your password again');
+				setTwoFactorRequired(false);
+				setCaptchaNonce(nonce => nonce + 1);
+				return;
+			}
+			if (twoFactorRequired) {
+				body.twoFactorToken = twoFactorToken;
+				body.code = (data.get('code') as string | null) ?? '';
+			} else {
+				body.altcha = altchaPayload;
+			}
+
 			const { data: response, error } = await request.post({
 				url: 'auth/login',
-				body: {
-					email: data.get('email') as string,
-					password: data.get('password') as string,
-					recaptchaToken
-				}
+				body
 			});
 
 			if (error) {
 				toast.error(error);
+				if (!twoFactorRequired) setCaptchaNonce(nonce => nonce + 1);
+				return;
+			}
+
+			if (response.twoFactorRequired) {
+				setTwoFactorRequired(true);
+				setTwoFactorToken(response.twoFactorToken ?? '');
 				return;
 			}
 
 			setCurrentUser(response.user);
-
 			router.push('/dashboard');
 		} catch (error: any) {
 			toast.error(error);
-			// The caught value can hold the request that was sent (form body
-			// included), so only its message is ever printed
 			debug('Login failed', error instanceof Error ? error.message : error);
+			if (!twoFactorRequired) setCaptchaNonce(nonce => nonce + 1);
 		} finally {
 			setIsLoading(false);
-			// The token that was just sent is spent, whether the login succeeded or
-			// not, so the checkbox goes back to its initial state.
-			recaptchaRef.current?.reset();
 		}
 	}
 
@@ -88,23 +103,49 @@ export const LoginForm = ({ recaptchaSiteKey }: { readonly recaptchaSiteKey?: st
 							placeholder="Password"
 							type="password"
 							autoCapitalize="none"
-							autoComplete="password"
+							autoComplete="current-password"
 							autoCorrect="off"
 							readOnly={isLoading}
 							required
 						/>
 					</div>
-					{recaptchaSiteKey ? (
-						<ReCaptcha ref={recaptchaRef} siteKey={recaptchaSiteKey} onVerify={setRecaptchaToken} />
-					) : null}
+					{twoFactorRequired ? (
+						<div className="grid gap-1">
+							<Label htmlFor="code">Authenticator or recovery code</Label>
+							<Input
+								id="code"
+								name="code"
+								placeholder="123456 or XXXX-XXXX"
+								autoComplete="one-time-code"
+								inputMode="text"
+								readOnly={isLoading}
+								required
+							/>
+						</div>
+					) : (
+						<AltchaWidget enabled={captchaEnabled} onPayload={setAltchaPayload} resetKey={captchaNonce} />
+					)}
 					<button
 						type="submit"
 						className={cn(buttonVariants())}
-						disabled={isLoading || (recaptchaEnabled && !recaptchaToken)}
+						disabled={isLoading || (!twoFactorRequired && captchaEnabled && !altchaPayload)}
 					>
 						{isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-						Sign In
+						{twoFactorRequired ? 'Verify code' : 'Sign In'}
 					</button>
+					{twoFactorRequired ? (
+						<button
+							type="button"
+							className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }))}
+							onClick={() => {
+								setTwoFactorRequired(false);
+								setTwoFactorToken('');
+								setCaptchaNonce(nonce => nonce + 1);
+							}}
+						>
+							Start over
+						</button>
+					) : null}
 				</div>
 			</form>
 		</div>

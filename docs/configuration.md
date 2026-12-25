@@ -3,7 +3,7 @@
 SafeStorage is configured in two places:
 
 1. **Environment variables** — read at process start; good for deployment-level values (port, accounts, authentication method).
-2. **Admin settings** — stored in the database and edited from **Admin → Settings** in the web UI (`GET`/`POST /api/admin/service/settings`). These survive restarts and upgrades, and include the timezone, the reCAPTCHA keys and the shortener.
+2. **Admin settings** — stored in the database and edited from **Admin → Settings** in the web UI (`GET`/`POST /api/admin/service/settings`). These survive restarts and upgrades, and include the timezone, the ALTCHA challenge toggle and the shortener.
 
 ## Environment variables
 
@@ -71,9 +71,9 @@ The flow runs entirely on the backend (`GET /api/auth/keycloak/login` → the pr
 
 Signing out (`GET /api/auth/keycloak/logout` — the **Sign out** item in the user menu and the **Log out and try another account** button on a failed sign-in) deletes SafeStorage's own `token` cookie **and** ends the session at the provider, so the next sign-in asks for credentials again instead of silently reusing the previous account. Keycloak only allows the redirect back from that end-session call when the login page is registered on the client: add `https://<your-domain>/login` to its _Valid post logout redirect URIs_. Because the instance never keeps the `id_token`, no `id_token_hint` is sent, so the provider asks for confirmation before ending the session.
 
-### reCAPTCHA on the login form
+### ALTCHA challenge on the login and registration forms
 
-reCAPTCHA is configured in **Admin → Settings → Users**, not in the environment: `recaptchaSiteKey` and `recaptchaSecretKey` (see [Settings](#users)). Both are required for the widget to appear: the site key is exposed as `recaptchaSiteKey` in `GET /api/settings` and only then does the form render the checkbox and demand a token — the backend rejects a login whose token is missing or invalid. Only the login form is protected, not the registration form.
+The login and registration forms are protected by a **self-hosted ALTCHA** proof-of-work challenge (enabled by default, configurable with `altchaEnabled` in **Admin → Settings → Users**). No reCAPTCHA key or external service is used: this instance generates and verifies its own challenges at `/api/captcha/challenge`, signed with a key derived from the instance secret, and consumes each challenge once. When the instance uses **Keycloak/OIDC** sign-in, local TOTP two-factor authentication is bypassed in favour of the identity provider; the local 2FA configuration is kept for password sign-ins. Passwords for local accounts must be **12 characters** and at most **72 UTF-8 bytes**.
 
 ## Admin settings
 
@@ -125,8 +125,7 @@ _(`port`, `host`, `statisticsCron`, `updateCheckCron` and `enabledStatistics` ar
 | `publicMode`        | boolean | `false` | Allow uploads without being logged in.                                            |
 | `userAccounts`      | boolean | `false` | When disabled, no one can register without an invite.                             |
 | `usersStorageQuota` | number  | `0`     | Default storage quota per user, in bytes (`0` = unlimited). Overridable per user. |
-| `recaptchaSiteKey`  | string  | _(empty)_ | reCAPTCHA **v2** site key embedded by the login form.                           |
-| `recaptchaSecretKey` | string | _(empty)_ | reCAPTCHA **v2** secret, sent by the backend to `siteverify`.                   |
+| `altchaEnabled` | boolean | `true` | Protect login and registration with the self-hosted ALTCHA proof-of-work challenge. |
 
 ### Customization
 
