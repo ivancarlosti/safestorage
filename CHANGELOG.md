@@ -1,3 +1,13 @@
+# [9.0.0](https://github.com/ivancarlosti/safestorage/compare/v8.2.7...v9.0.0) (2026-12-25)
+
+
+* feat(auth)!: implement P0 security hardening ([c7c0139](https://github.com/ivancarlosti/safestorage/commit/c7c013998c81ec69cc28c4efd04908b4c0303c29))
+
+
+### BREAKING CHANGES
+
+* JWT-based authentication is replaced by opaque server-side sessions, legacy user API keys are migrated to hashed scoped keys and removed from the users table, reCAPTCHA settings and payload fields are replaced by ALTCHA, and passwords now require at least 12 characters and at most 72 UTF-8 bytes.
+
 ## [8.2.7](https://github.com/ivancarlosti/safestorage/compare/v8.2.6...v8.2.7) (2026-12-23)
 
 ## [8.2.6](https://github.com/ivancarlosti/safestorage/compare/v8.2.5...v8.2.6) (2026-12-21)
