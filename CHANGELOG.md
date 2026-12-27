@@ -1,3 +1,10 @@
+# [9.1.0](https://github.com/ivancarlosti/safestorage/compare/v9.0.0...v9.1.0) (2026-12-27)
+
+
+### Features
+
+* add resumable uploads, source metadata, tag hierarchy and duplicates ([cf09509](https://github.com/ivancarlosti/safestorage/commit/cf095098e9a39d3e3d7d7ae3486b282956112b1c))
+
 # [9.0.0](https://github.com/ivancarlosti/safestorage/compare/v8.2.7...v9.0.0) (2026-12-25)
 
 
