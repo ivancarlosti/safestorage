@@ -132,7 +132,11 @@ export const run = async (req: RequestWithUser, res: FastifyReply) => {
 		delete newObject._count;
 
 		newObject.cover = album.files[0]
-			? constructFilePublicLink({ req, fileName: album.files[0].name as unknown as any }).thumb
+			? constructFilePublicLink({
+					req,
+					fileName: album.files[0].name as unknown as any,
+					uuid: album.files[0].uuid as unknown as any
+				}).thumb
 			: '';
 		fetchedAlbums.push(newObject);
 	}

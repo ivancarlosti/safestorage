@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Drawer, DrawerContent, DrawerTrigger } from '@/components/ui/drawer';
 import { Input } from '../ui/input';
 import { createTag } from '@/actions/TagsActions';
+import { TagParentPicker } from '@/components/TagParentPicker';
 
 export function CreateTagDrawer({ className }: { readonly className?: string }) {
 	const [open, setOpen] = useState(false);
@@ -56,6 +57,7 @@ export function CreateTagDrawer({ className }: { readonly className?: string }) 
 								</Label>
 								<Input id="name" name="name" placeholder="New tag name" className="col-span-3" />
 							</div>
+							<TagParentPicker />
 						</div>
 						<Button type="submit" className="mb-4 w-full">
 							Create

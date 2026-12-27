@@ -5,7 +5,9 @@ import { z } from 'zod';
 import prisma from '@/structures/database.js';
 import { http4xxErrorSchema } from '@/structures/schemas/HTTP4xxError.js';
 import { http5xxErrorSchema } from '@/structures/schemas/HTTP5xxError.js';
+import { SETTINGS } from '@/structures/settings.js';
 import { constructFilePublicLink } from '@/utils/File.js';
+import { createPresignedDownloadUrl } from '@/utils/NetworkStorage.js';
 
 export const schema = {
 	summary: 'Download file',
@@ -39,7 +41,9 @@ export const run = async (req: FastifyRequest, res: FastifyReply) => {
 		select: {
 			name: true,
 			original: true,
-			isS3: true
+			isS3: true,
+			quarantine: true,
+			quarantineFile: { select: { name: true } }
 		}
 	});
 
@@ -49,7 +53,16 @@ export const run = async (req: FastifyRequest, res: FastifyReply) => {
 	}
 
 	if (file.isS3) {
-		const link = constructFilePublicLink({ req, fileName: file.name, isS3: file.isS3 });
+		if (SETTINGS.S3Private) {
+			const key = file.quarantine ? `quarantine/${file.quarantineFile?.name ?? file.name}` : file.name;
+			return res.redirect(await createPresignedDownloadUrl(key, { attachmentName: file.original }));
+		}
+		const link = constructFilePublicLink({
+			req,
+			fileName: file.quarantine ? (file.quarantineFile?.name ?? file.name) : file.name,
+			quarantine: file.quarantine,
+			isS3: file.isS3
+		});
 		return res.redirect(link.url);
 	}
 

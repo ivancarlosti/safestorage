@@ -11,6 +11,7 @@ import { randomUuid } from '@/lib/random';
 import { toast } from 'sonner';
 import type { MultipartUploadTarget } from '@/lib/s3-multipart';
 import { uploadFileInParts } from '@/lib/s3-multipart';
+import { uploadFileWithSession } from '@/lib/upload-session';
 
 /*
 	DigitalOcean Spaces requires the uploaded objects to be marked as public.
@@ -46,10 +47,14 @@ export const useUploadFile = ({
 		async ({
 			identifier,
 			name,
-			type
+			type,
+			sessionUuid,
+			sessionToken
 		}: {
 			identifier: string;
 			name: string;
+			sessionToken?: string | undefined;
+			sessionUuid?: string | undefined;
 			type: string;
 		}): Promise<{ error: string | undefined; url: string | undefined }> => {
 			try {
@@ -59,9 +64,10 @@ export const useUploadFile = ({
 						'Content-Type': 'application/json',
 						credentials: 'include',
 						albumuuid: albumUuid ?? '',
-						albumlink: albumLink ?? ''
+						albumlink: albumLink ?? '',
+						...(sessionToken ? { 'x-upload-session-token': sessionToken } : {})
 					},
-					body: JSON.stringify({ identifier, name, type })
+					body: JSON.stringify({ identifier, name, type, ...(sessionUuid ? { sessionUuid } : {}) })
 				});
 
 				if (!response.ok) {
@@ -118,7 +124,9 @@ export const useUploadFile = ({
 			isNetworkStored,
 			method = 'POST',
 			multipart,
-			publicUrl = ''
+			publicUrl = '',
+			sessionUuid,
+			sessionToken
 		}: {
 			endpoint?: string | undefined;
 			file: File;
@@ -127,6 +135,8 @@ export const useUploadFile = ({
 			method: 'POST' | 'PUT';
 			multipart?: MultipartUploadTarget | undefined;
 			publicUrl?: string | undefined;
+			sessionToken?: string | undefined;
+			sessionUuid?: string | undefined;
 		}) => {
 			/*
 				Files that are too big for a single request are uploaded to the network
@@ -171,9 +181,15 @@ export const useUploadFile = ({
 							'Content-Type': 'application/json',
 							credentials: 'include',
 							albumuuid: albumUuid ?? '',
-							albumlink: albumLink ?? ''
+							albumlink: albumLink ?? '',
+							...(sessionToken ? { 'x-upload-session-token': sessionToken } : {})
 						},
-						body: JSON.stringify({ uploadId: multipart.uploadId, key: identifier, size: file.size })
+						body: JSON.stringify({
+							uploadId: multipart.uploadId,
+							key: identifier,
+							size: file.size,
+							...(sessionUuid ? { sessionUuid } : {})
+						})
 					});
 
 					if (!completed.ok) {
@@ -184,7 +200,9 @@ export const useUploadFile = ({
 					const { error, url } = await processNetworkStorageFile({
 						identifier,
 						name: file.name,
-						type: getUploadContentType(file)
+						type: getUploadContentType(file),
+						sessionUuid,
+						sessionToken
 					});
 					setUploads(draft => {
 						const upload = draft.findIndex(entry => entry.uuid === multipart.uploadId);
@@ -273,6 +291,63 @@ export const useUploadFile = ({
 					);
 					return;
 				}
+			}
+
+			if (!isNetworkStored) {
+				const uploadUuid = randomUuid();
+				setUploads(draft => {
+					draft.push({
+						uuid: uploadUuid,
+						name: file.name,
+						type: file.type,
+						processing: true,
+						status: 'uploading',
+						bytesSent: 0,
+						bytesTotal: file.size,
+						progress: 0,
+						url: '',
+						albumUuid: albumUuid ?? null
+					});
+				});
+
+				try {
+					const response = (await uploadFileWithSession({
+						file,
+						albumUuid,
+						albumLink,
+						onProgress: (progress, bytesSent) => {
+							setUploads(draft => {
+								const upload = draft.findIndex(entry => entry.uuid === uploadUuid);
+								if (upload !== -1) {
+									draft[upload]!.progress = progress;
+									draft[upload]!.bytesSent = bytesSent;
+								}
+							});
+						}
+					})) as { url?: string };
+					setUploads(draft => {
+						const upload = draft.findIndex(entry => entry.uuid === uploadUuid);
+						if (upload !== -1) {
+							draft[upload]!.status = 'success';
+							draft[upload]!.url = response.url ?? '';
+							draft[upload]!.processing = false;
+							draft[upload]!.progress = 100;
+							draft[upload]!.bytesSent = file.size;
+						}
+					});
+				} catch (error: any) {
+					const message = error?.message ?? 'An unexpected error occurred';
+					setUploads(draft => {
+						const upload = draft.findIndex(entry => entry.uuid === uploadUuid);
+						if (upload !== -1) {
+							draft[upload]!.status = 'error';
+							draft[upload]!.error = message;
+							draft[upload]!.processing = false;
+						}
+					});
+					toast.error(`${file.name}: ${message}`);
+				}
+				return;
 			}
 
 			const options: UploaderOptions = {
@@ -399,7 +474,9 @@ export const useUploadFile = ({
 						const { error, url } = await processNetworkStorageFile({
 							identifier,
 							name: file.name,
-							type: getUploadContentType(file)
+							type: getUploadContentType(file),
+							sessionUuid,
+							sessionToken
 						});
 						setUploads(draft => {
 							const upload = draft.findIndex(file => file.uuid === uuid);

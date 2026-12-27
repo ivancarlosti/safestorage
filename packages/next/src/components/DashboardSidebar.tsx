@@ -4,6 +4,7 @@ import { useAtomValue } from 'jotai';
 import {
 	BarChart3,
 	FileUp,
+	Copy,
 	Files,
 	Key,
 	Library,
@@ -83,6 +84,7 @@ export function DashboardSidebar({ onClick }: { onClick?(): void }) {
 				<DashboardSidebarItem href="/dashboard" name="Uploads" Icon={FileUp} />
 				<DashboardSidebarItem href="/dashboard/albums" name="Albums" Icon={Library} />
 				<DashboardSidebarItem href="/dashboard/tags" name="Tags" Icon={Tags} />
+				<DashboardSidebarItem href="/dashboard/duplicates" name="Duplicates" Icon={Copy} />
 			</nav>
 			<nav className="grid items-start gap-1 mt-4" onClick={() => onClick?.()}>
 				<h3 className="text-muted-foreground text-sm pointer-events-none">Account</h3>

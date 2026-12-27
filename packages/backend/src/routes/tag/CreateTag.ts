@@ -9,11 +9,12 @@ import { responseMessageSchema } from '@/structures/schemas/ResponseMessage.js';
 
 export const schema = {
 	summary: 'Create tag',
-	description: 'Create a new tag',
+	description: 'Create a new tag, optionally with parent tags for hierarchy filtering',
 	tags: ['Tags'],
 	body: z
 		.object({
-			name: z.string().describe('The name of the tag.')
+			name: z.string().describe('The name of the tag.'),
+			parentUuids: z.array(z.string()).optional().describe('Parent tag UUIDs for hierarchy.')
 		})
 		.required(),
 	response: {
@@ -22,7 +23,11 @@ export const schema = {
 			tag: z.object({
 				uuid: z.string().describe('The uuid of the tag.'),
 				name: z.string().describe('The name of the tag.'),
-				createdAt: z.date().describe('The date the tag was created.')
+				createdAt: z.date().describe('The date the tag was created.'),
+				parents: z
+					.array(z.object({ uuid: z.string(), name: z.string() }))
+					.optional()
+					.describe('Parent tags of this tag.')
 			})
 		}),
 		'4xx': http4xxErrorSchema,
@@ -37,18 +42,27 @@ export const options = {
 };
 
 export const run = async (req: RequestWithUser, res: FastifyReply) => {
-	const { name } = req.body as { name: string };
+	const { name, parentUuids = [] } = req.body as { name: string; parentUuids?: string[] };
 
 	const exists = await prisma.tags.findFirst({
-		where: {
-			name,
-			userId: req.user.id
-		}
+		where: { name, userId: req.user.id }
 	});
-
 	if (exists) {
 		void res.badRequest("There's already a tag with that name");
 		return;
+	}
+
+	const uniqueParents = [...new Set(parentUuids)];
+	let parents: { id: number; uuid: string; name: string }[] = [];
+	if (uniqueParents.length) {
+		parents = await prisma.tags.findMany({
+			where: { uuid: { in: uniqueParents }, userId: req.user.id },
+			select: { id: true, uuid: true, name: true }
+		});
+		if (parents.length !== uniqueParents.length) {
+			void res.badRequest('One or more parent tags do not exist');
+			return;
+		}
 	}
 
 	const now = new Date();
@@ -62,12 +76,19 @@ export const run = async (req: RequestWithUser, res: FastifyReply) => {
 		}
 	});
 
+	if (parents.length) {
+		await prisma.tagRelations.createMany({
+			data: parents.map(parent => ({ parentId: parent.id, childId: newTag.id }))
+		});
+	}
+
 	return res.send({
 		message: 'Successfully created tag',
 		tag: {
 			uuid: newTag.uuid,
 			name: newTag.name,
-			createdAt: newTag.createdAt
+			createdAt: newTag.createdAt,
+			parents: parents.map(parent => ({ uuid: parent.uuid, name: parent.name }))
 		}
 	});
 };

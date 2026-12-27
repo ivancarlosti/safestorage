@@ -87,7 +87,9 @@ export const getRequiredApiKeyScope = (method: string, rawUrl: string): string |
 		return isRead ? 'admin:read' : 'admin:write';
 	}
 	if (path.startsWith('/api/file/') || path.startsWith('/api/files')) {
-		if (isRead || path === '/api/files/zip') return 'files:read';
+		if (isRead || path === '/api/files/zip' || path === '/api/files/search' || path === '/api/files/duplicates') {
+			return 'files:read';
+		}
 		return 'files:write';
 	}
 	if (path.startsWith('/api/album')) return isRead ? 'albums:read' : 'albums:write';

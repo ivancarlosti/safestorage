@@ -174,8 +174,9 @@ export function FilesWrapper({
 			: Number.parseInt(searchParams.get('limit')!, 10)
 		: 50;
 	const search = searchParams.get('search') ?? '';
+	const withoutAlbums = searchParams.get('withoutAlbums') === 'true';
 
-	const { data } = useUploadsQuery({ currentPage, perPage, search, type, albumUuid });
+	const { data } = useUploadsQuery({ currentPage, perPage, search, type, albumUuid, withoutAlbums });
 
 	const setAllFilesAtom = useSetAtom(allFilesAtom);
 	const setCurrentType = useSetAtom(currentTypeAtom);

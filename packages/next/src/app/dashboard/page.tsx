@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import type { PageQuery } from '@/types';
 import { Plus } from 'lucide-react';
 
@@ -19,16 +20,24 @@ export const metadata: Metadata = {
 };
 
 export default async function DashboardPage({ searchParams }: { readonly searchParams: Promise<PageQuery> }) {
-	const { page, limit, search = '' } = await searchParams;
+	const { page, limit, search = '', withoutAlbums } = await searchParams;
+	const withoutAlbumsBool = withoutAlbums === 'true';
 	const currentPage = page ?? 1;
 	const perPage = limit ? (limit > 50 ? 50 : limit) : 50;
 
 	const queryClient = new QueryClient();
 
 	await queryClient.prefetchQuery({
-		queryKey: ['uploads', { currentPage, perPage, search }],
+		queryKey: ['uploads', { currentPage, perPage, search, withoutAlbums: withoutAlbumsBool }],
 		queryFn: async () => {
-			const { data: response } = await fetchEndpoint({ type: 'uploads' }, currentPage, perPage, search);
+			const { data: response } = await fetchEndpoint(
+				{ type: 'uploads' },
+				currentPage,
+				perPage,
+				search,
+				false,
+				withoutAlbumsBool
+			);
 			return response;
 		}
 	});
@@ -36,6 +45,12 @@ export default async function DashboardPage({ searchParams }: { readonly searchP
 	return (
 		<>
 			<DashboardHeader title="Uploads" subtitle="Manage your uploads">
+				<Link
+					href={withoutAlbumsBool ? '/dashboard' : '/dashboard?withoutAlbums=true'}
+					className={buttonVariants({ variant: withoutAlbumsBool ? 'default' : 'outline' })}
+				>
+					{withoutAlbumsBool ? 'Show all files' : 'Files without albums'}
+				</Link>
 				<UploadTrigger allowsMultiple>
 					<Button className={buttonVariants()}>
 						<Plus className="mr-2 h-4 w-4" />

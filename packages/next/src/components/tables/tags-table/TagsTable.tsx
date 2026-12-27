@@ -47,6 +47,15 @@ const columns = columnHelper.columns([
 			);
 		}
 	}),
+	columnHelper.accessor(row => row.parents ?? [], {
+		id: 'parents',
+		header: 'Parents',
+		cell: props => (
+			<span className="text-xs text-muted-foreground">
+				{(props.getValue() ?? []).map(parent => parent.name).join(', ')}
+			</span>
+		)
+	}),
 	columnHelper.display({
 		id: 'actions',
 		header: '',

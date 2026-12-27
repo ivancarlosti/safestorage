@@ -19,6 +19,7 @@ import request from '@/lib/request';
 import { debug } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useSetAtom } from 'jotai';
+import { useRouter } from 'next/navigation';
 import { isDialogOpenAtom } from '@/lib/atoms/fileDialog';
 
 const OpenButton = () => {
@@ -63,6 +64,16 @@ export const FileDialogInformation = ({
 	const [albums, setAlbums] = useState<Album[]>([]);
 	const [fileAlbums, setFileAlbums] = useState<Album[]>([]);
 	const setModalOpen = useSetAtom(isDialogOpenAtom);
+	const router = useRouter();
+	const [metadata, setMetadata] = useState({
+		sourceUrl: file.sourceUrl ?? '',
+		sourceCreator: file.sourceCreator ?? '',
+		sourceCreatorUrl: file.sourceCreatorUrl ?? '',
+		sourceTitle: file.sourceTitle ?? '',
+		sourceNotes: file.sourceNotes ?? '',
+		sourcePublishedDate: file.sourcePublishedDate ? String(file.sourcePublishedDate).slice(0, 10) : ''
+	});
+	const [savingMetadata, setSavingMetadata] = useState(false);
 
 	const addFileToAlbum = useCallback(
 		async (albumUuid: string) => {
@@ -138,6 +149,32 @@ export const FileDialogInformation = ({
 			}
 		},
 		[file?.uuid]
+	);
+
+	const saveMetadata = useCallback(
+		async (event: React.FormEvent<HTMLFormElement>) => {
+			event.preventDefault();
+			setSavingMetadata(true);
+			const { error } = await request.post({
+				url: `file/${file.uuid}/edit`,
+				body: {
+					sourceUrl: metadata.sourceUrl || null,
+					sourceCreator: metadata.sourceCreator || null,
+					sourceCreatorUrl: metadata.sourceCreatorUrl || null,
+					sourceTitle: metadata.sourceTitle || null,
+					sourceNotes: metadata.sourceNotes || null,
+					sourcePublishedDate: metadata.sourcePublishedDate || null
+				}
+			});
+			setSavingMetadata(false);
+			if (error) {
+				toast.error(error);
+				return;
+			}
+			toast.success('Metadata saved');
+			router.refresh();
+		},
+		[file.uuid, metadata, router]
 	);
 
 	const fetchAdditionalData = useCallback(async () => {
@@ -349,6 +386,67 @@ export const FileDialogInformation = ({
 						<Input value={file.url} name="url" id="url" readOnly />
 					</div>
 
+					{type !== 'admin' && type !== 'quarantine' && type !== 'publicAlbum' ? (
+						<form onSubmit={saveMetadata} className="flex flex-col gap-2 rounded-md border p-3">
+							<h3 className="text-sm font-semibold">Source metadata</h3>
+							<div>
+								<Label htmlFor="sourceUrl">Source URL</Label>
+								<Input
+									id="sourceUrl"
+									value={metadata.sourceUrl}
+									onChange={event => setMetadata({ ...metadata, sourceUrl: event.target.value })}
+								/>
+							</div>
+							<div>
+								<Label htmlFor="sourceTitle">Title</Label>
+								<Input
+									id="sourceTitle"
+									value={metadata.sourceTitle}
+									onChange={event => setMetadata({ ...metadata, sourceTitle: event.target.value })}
+								/>
+							</div>
+							<div>
+								<Label htmlFor="sourceCreator">Creator</Label>
+								<Input
+									id="sourceCreator"
+									value={metadata.sourceCreator}
+									onChange={event => setMetadata({ ...metadata, sourceCreator: event.target.value })}
+								/>
+							</div>
+							<div>
+								<Label htmlFor="sourceCreatorUrl">Creator URL</Label>
+								<Input
+									id="sourceCreatorUrl"
+									value={metadata.sourceCreatorUrl}
+									onChange={event =>
+										setMetadata({ ...metadata, sourceCreatorUrl: event.target.value })
+									}
+								/>
+							</div>
+							<div>
+								<Label htmlFor="sourcePublishedDate">Published date</Label>
+								<Input
+									id="sourcePublishedDate"
+									type="date"
+									value={metadata.sourcePublishedDate}
+									onChange={event =>
+										setMetadata({ ...metadata, sourcePublishedDate: event.target.value })
+									}
+								/>
+							</div>
+							<div>
+								<Label htmlFor="sourceNotes">Notes</Label>
+								<Input
+									id="sourceNotes"
+									value={metadata.sourceNotes}
+									onChange={event => setMetadata({ ...metadata, sourceNotes: event.target.value })}
+								/>
+							</div>
+							<Button type="submit" size="sm" className="w-max" disabled={savingMetadata}>
+								{savingMetadata ? 'Saving…' : 'Save metadata'}
+							</Button>
+						</form>
+					) : null}
 					{file.sourceUrl ? (
 						<div>
 							<Label htmlFor="source">Source</Label>
@@ -360,6 +458,18 @@ export const FileDialogInformation = ({
 									</a>
 								</Button>
 							</div>
+						</div>
+					) : null}
+					{file.width && file.height ? (
+						<div>
+							<Label>Dimensions</Label>
+							<Input value={`${file.width} × ${file.height}`} readOnly />
+						</div>
+					) : null}
+					{file.processingStatus ? (
+						<div>
+							<Label>Processing status</Label>
+							<Input value={file.processingStatus} readOnly />
 						</div>
 					) : null}
 

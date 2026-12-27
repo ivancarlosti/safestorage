@@ -159,7 +159,7 @@ Albums belong to the user that created them and can be shared with other people 
 
 | Method | Path                               | Access        | Description                                                   |
 | ------ | ---------------------------------- | ------------- | ------------------------------------------------------------- |
-| GET    | `/files`                           | Auth          | List the user's files (paginated, filterable).                |
+| GET    | `/files`                           | Auth          | List the user's files (paginated; supports `search`, `withoutAlbums`, `type`, `tagUuid`, `albumUuid`, `source`, `creator`). |
 | GET    | `/file/:uuid`                      | Auth          | Get a single file.                                            |
 | DELETE | `/file/:uuid`                      | Auth          | Delete a file.                                                |
 | POST   | `/files/delete`                    | Auth          | Bulk-delete files.                                            |
@@ -172,8 +172,19 @@ Albums belong to the user that created them and can be shared with other people 
 | POST   | `/file/:uuid/tag/:tagUuid`         | Auth          | Add a tag to a file.                                          |
 | DELETE | `/file/:uuid/tag/:tagUuid`         | Auth          | Remove a tag from a file.                                     |
 | POST   | `/upload`                          | Public / Auth | Chunked upload endpoint (starts, receives chunks, completes). |
-| POST   | `/upload/process`                  | Public / Auth | Finalize/process an uploaded file.                            |
-| POST   | `/upload/multipart/complete`       | Public / Auth | Complete an S3 multipart upload.                              |
+| POST   | `/upload/process`                  | Public / Auth | Finalize/process an uploaded file (accepts `sessionUuid` and source metadata). |
+| POST   | `/upload/multipart/complete`       | Public / Auth | Complete an S3 multipart upload (accepts `sessionUuid`).       |
+| POST   | `/upload/sessions`                 | Public / Auth | Create a resumable local upload session.                       |
+| GET    | `/upload/sessions/:uuid`           | Public / Auth | Get session status, uploaded chunk indexes and result.         |
+| PUT    | `/upload/sessions/:uuid/chunks/:index` | Public / Auth | Upload one raw `application/octet-stream` chunk (idempotent). |
+| POST   | `/upload/sessions/:uuid/complete`  | Public / Auth | Assemble chunks and finalize the file.                         |
+| DELETE | `/upload/sessions/:uuid`           | Public / Auth | Cancel a local session or abort an S3 multipart upload.        |
+| POST   | `/file/:uuid/edit`                 | Auth           | Update source/creator/title/notes/published date metadata.     |
+| GET    | `/file/:uuid/raw`                  | Public         | Inline media redirect (presigned for private S3).              |
+| GET    | `/file/:uuid/thumb`                | Public         | Thumbnail redirect (local or S3).                              |
+| GET    | `/file/:uuid/preview`              | Public         | Video preview redirect (local or S3).                          |
+| GET    | `/files/duplicates`                | Auth           | Duplicate groups by hash+size with reclaimable bytes.          |
+| POST   | `/files/search`                    | Auth           | Unified search (`text`/`search`, `type`, `tagUuid`, `albumUuid`, `withoutAlbums`, `source`, `creator`). |
 
 > "Public / Auth" routes are reachable anonymously when **public mode** is enabled; when authenticated they attach the file to your account.
 
@@ -182,8 +193,8 @@ Albums belong to the user that created them and can be shared with other people 
 | Method | Path          | Access | Description           |
 | ------ | ------------- | ------ | --------------------- |
 | GET    | `/tags`       | Auth   | List the user's tags. |
-| POST   | `/tag/create` | Auth   | Create a tag.         |
-| GET    | `/tag/:uuid`  | Auth   | Get a tag.            |
+| POST   | `/tag/create` | Auth   | Create a tag, optionally with `parentUuids` for hierarchy. |
+| GET    | `/tag/:uuid`  | Auth   | Get a tag (including descendant tags' files). |
 | DELETE | `/tag/:uuid`  | Auth   | Delete a tag.         |
 
 ### Links (URL shortener)

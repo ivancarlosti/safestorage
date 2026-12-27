@@ -1,7 +1,9 @@
 import path from 'node:path';
 import { URL, fileURLToPath } from 'node:url';
+import { DeleteObjectsCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import ffmpeg from 'fluent-ffmpeg';
 import jetpack from 'fs-jetpack';
+import prisma from '@/structures/database.js';
 import { SETTINGS } from '@/structures/settings.js';
 import { deleteTmpFile } from './File.js';
 import { log, logError } from './Logger.js';
@@ -91,6 +93,46 @@ const generateThumbnailForVideo = async ({
 	}
 };
 
+const storeThumbnailInS3 = async (localPath: string, key: string, contentType: string) => {
+	try {
+		const body = await jetpack.readAsync(localPath);
+		if (!body) return false;
+		const { createS3Client } = await import('@/structures/s3.js');
+		await createS3Client().send(
+			new PutObjectCommand({
+				Bucket: SETTINGS.S3Bucket,
+				Key: key,
+				Body: body,
+				ContentType: contentType
+			})
+		);
+		await jetpack.removeAsync(localPath);
+		return true;
+	} catch (error) {
+		logError(log, `Could not store thumbnail ${key} in S3`, error);
+		return false;
+	}
+};
+
+const probeDimensions = async (filePath: string): Promise<{ height: number; width: number } | null> => {
+	/* eslint-disable promise/prefer-await-to-callbacks */
+	return new Promise(resolve => {
+		ffmpeg.ffprobe(filePath, (error, metadata) => {
+			if (error) {
+				resolve(null);
+				return;
+			}
+			const stream = metadata.streams.find(item => item.width && item.height);
+			if (!stream?.width || !stream?.height) {
+				resolve(null);
+				return;
+			}
+			resolve({ width: stream.width, height: stream.height });
+		});
+	});
+	/* eslint-enable promise/prefer-await-to-callbacks */
+};
+
 export const generateThumbnails = async ({
 	filename,
 	tmp = false,
@@ -102,18 +144,54 @@ export const generateThumbnails = async ({
 	tmp?: boolean;
 	watched?: boolean;
 }) => {
-	if (!SETTINGS.generateThumbnails && !force) return;
-	if (!filename) return;
+	if (!filename) return null;
 	const ext = path.extname(filename).toLowerCase();
+	const isImage = imageExtensions.includes(ext);
+	const isVideo = videoExtensions.includes(ext);
+	if (!isImage && !isVideo) return null;
+	if (!SETTINGS.generateThumbnails && !force) return null;
+
 	const output = `${filename.slice(0, -ext.length)}.webp`;
 	const previewOutput = `${filename.slice(0, -ext.length)}.webm`;
+	const sourcePath = fileURLToPath(
+		new URL(`../../../../uploads/${tmp ? 'tmp/' : ''}${watched ? 'live/' : ''}${filename}`, import.meta.url)
+	);
 
 	log.debug(`Generating thumbnails for ${filename}`);
+	const dimensions = await probeDimensions(sourcePath);
 
-	if (imageExtensions.includes(ext)) return generateThumbnailForImage({ filename, output, tmp, watched });
+	try {
+		if (isImage) await generateThumbnailForImage({ filename, output, tmp, watched });
+		else await generateThumbnailForVideo({ filename, output: previewOutput, tmp, watched });
 
-	if (videoExtensions.includes(ext))
-		return generateThumbnailForVideo({ filename, output: previewOutput, tmp, watched });
+		if (SETTINGS.useNetworkStorage && SETTINGS.S3StoreThumbnails) {
+			await storeThumbnailInS3(path.join(thumbPath, output), `thumbnails/${output}`, 'image/webp');
+			if (isVideo) {
+				await storeThumbnailInS3(
+					path.join(videoPreviewPath, previewOutput),
+					`thumbnails/preview/${previewOutput}`,
+					'video/webm'
+				);
+			}
+		}
+
+		if (dimensions) {
+			await prisma.files.updateMany({
+				where: { name: filename },
+				data: { width: dimensions.width, height: dimensions.height, processingStatus: 'completed' }
+			});
+		} else {
+			await prisma.files.updateMany({
+				where: { name: filename, processingStatus: { not: 'completed' } },
+				data: { processingStatus: 'completed' }
+			});
+		}
+	} catch (error) {
+		logError(log, `Could not generate thumbnails for ${filename}`, error);
+		await prisma.files
+			.updateMany({ where: { name: filename }, data: { processingStatus: 'failed' } })
+			.catch(() => undefined);
+	}
 	return null;
 };
 
@@ -136,11 +214,27 @@ export const getFileThumbnail = (filename: string) => {
 };
 
 export const removeThumbs = async ({ thumb, preview }: { preview?: string; thumb?: string }) => {
+	const keys: string[] = [];
 	if (thumb) {
 		await jetpack.removeAsync(path.join(thumbPath, thumb));
+		keys.push(`thumbnails/${thumb}`);
 	}
-
 	if (preview) {
 		await jetpack.removeAsync(path.join(videoPreviewPath, preview));
+		keys.push(`thumbnails/preview/${preview}`);
+	}
+
+	if (keys.length && SETTINGS.useNetworkStorage && SETTINGS.S3StoreThumbnails) {
+		try {
+			const { createS3Client } = await import('@/structures/s3.js');
+			await createS3Client().send(
+				new DeleteObjectsCommand({
+					Bucket: SETTINGS.S3Bucket,
+					Delete: { Objects: keys.map(Key => ({ Key })), Quiet: true }
+				})
+			);
+		} catch (error) {
+			logError(log, 'Could not remove thumbnails from S3', error);
+		}
 	}
 };

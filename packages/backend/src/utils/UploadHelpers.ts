@@ -1,3 +1,4 @@
+import type { FastifyReply } from 'fastify';
 import prisma from '@/structures/database.js';
 import type { RequestUser } from '@/structures/interfaces.js';
 import { SETTINGS } from '@/structures/settings.js';
@@ -52,8 +53,8 @@ export const validateUploadTarget = async ({
 	linkIdentifier,
 	user
 }: {
-	albumUuid?: string | null;
-	linkIdentifier?: string | null;
+	albumUuid?: string | null | undefined;
+	linkIdentifier?: string | null | undefined;
 	user?: RequestUser | undefined;
 }): Promise<UploadTargetValidation> => {
 	if (linkIdentifier) {
@@ -101,4 +102,20 @@ export const validateUploadTarget = async ({
 	if (!album) return { error: "Album doesn't exist or the user has no access to it.", status: 400 };
 
 	return { target: { albumId: album.id, type: 'album' } };
+};
+
+const uploadErrorNames: Record<number, string> = {
+	400: 'Bad Request',
+	401: 'Unauthorized',
+	403: 'Forbidden',
+	404: 'Not Found',
+	413: 'Payload Too Large'
+};
+
+export const sendUploadTargetError = (res: FastifyReply, validation: { error: string; status: number }) => {
+	void res.code(validation.status).send({
+		statusCode: validation.status,
+		error: uploadErrorNames[validation.status] ?? 'Bad Request',
+		message: validation.error
+	});
 };

@@ -30,6 +30,14 @@ export const fileAsUserSchema = z
 		preview: z.string().describe('The URL of the preview of the file.'),
 		quarantine: z.boolean().optional().describe('Whether the file is quarantined.'),
 		albums: z.array(fileAlbumSchema).optional().describe('The albums the file belongs to.'),
-		sourceUrl: z.string().nullable().optional().describe('The source URL of the file.')
+		sourceUrl: z.string().nullable().optional().describe('The source URL of the file.'),
+		sourceCreator: z.string().nullable().optional().describe('The creator/source author of the file.'),
+		sourceCreatorUrl: z.string().nullable().optional().describe('A link to the creator profile.'),
+		sourceTitle: z.string().nullable().optional().describe('The title of the source.'),
+		sourceNotes: z.string().nullable().optional().describe('Notes about the source.'),
+		sourcePublishedDate: z.coerce.date().nullable().optional().describe('When the source was published.'),
+		width: z.number().nullable().optional().describe('Original media width in pixels.'),
+		height: z.number().nullable().optional().describe('Original media height in pixels.'),
+		processingStatus: z.string().optional().describe('Processing status of the file.')
 	})
 	.describe('The file object.');

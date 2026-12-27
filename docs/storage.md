@@ -46,6 +46,16 @@ Files go **straight from the browser to the bucket**, never through the backend:
 
 The backend collects the ETags itself, so the bucket does **not** need `ExposeHeaders: ETag` in its CORS rules.
 
+### Private bucket and S3 thumbnails
+
+- **`S3Private`** removes the public-bucket requirement: generated file URLs point to `/api/file/:uuid/raw` (inline media), `/api/file/:uuid/download` (attachment) and `/api/file/:uuid/thumb` / `preview`, which redirect to short-lived presigned GET URLs. The backend still signs the upload URLs, so no bucket policy is needed for private deployments.
+- **`S3StoreThumbnails`** uploads generated WebP thumbnails and WebM previews under `thumbnails/` and `thumbnails/preview/` in the bucket. Existing local thumbnails keep working; replacements and deletes remove the S3 copies too.
+- Every direct S3 upload also creates an `uploadSessions` row with its key, multipart upload id and part size. When an upload expires or is cancelled, the backend aborts the multipart upload and deletes the unfinished object.
+
+### Server-side resumable uploads (local storage)
+
+Local uploads use server-tracked **upload sessions** (`POST /api/upload/sessions`, `PUT /api/upload/sessions/:uuid/chunks/:index`, `POST /api/upload/sessions/:uuid/complete`, `DELETE /api/upload/sessions/:uuid`). Chunks are stored under `uploads/tmp/sessions/<session>/<index>` and can arrive in any order; each index is idempotent. Sessions expire after 24 hours and uploads survive a reload or dropped connection. Guests receive an `X-Upload-Session-Token`; authenticated users use their session cookie.
+
 ### Bucket policy
 
 A good starting point for your bucket policy (**Bucket → Permissions → Bucket Policy**), so that generated file links are publicly readable:

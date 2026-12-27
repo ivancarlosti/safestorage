@@ -7,13 +7,15 @@ export const useUploadsQuery = ({
 	perPage,
 	search = '',
 	type,
-	albumUuid
+	albumUuid,
+	withoutAlbums = false
 }: {
 	readonly albumUuid?: string | undefined;
 	readonly currentPage: number;
 	readonly perPage: number;
 	readonly search?: string;
 	readonly type?: FilePropsType | undefined;
+	readonly withoutAlbums?: boolean | undefined;
 }) => {
 	const isUploads = type === 'uploads';
 	const isAlbumUploads = type === 'album' && Boolean(albumUuid);
@@ -26,10 +28,11 @@ export const useUploadsQuery = ({
 					{
 						currentPage,
 						perPage,
-						search
+						search,
+						withoutAlbums
 					}
 				]
-			: ['album', albumUuid, { currentPage, perPage, search }],
+			: ['album', albumUuid, { currentPage, perPage, search, withoutAlbums }],
 		queryFn: async () => {
 			const {
 				data: response,
@@ -40,7 +43,8 @@ export const useUploadsQuery = ({
 				query: {
 					page: currentPage,
 					limit: perPage,
-					search
+					search,
+					...(withoutAlbums ? { withoutAlbums: 'true' } : {})
 				}
 			});
 

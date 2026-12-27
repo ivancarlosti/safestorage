@@ -170,7 +170,10 @@ export const run = async (req: FastifyRequest, res: FastifyReply) => {
 			files: {
 				where: fileWhere,
 				select: {
-					name: true
+					name: true,
+					uuid: true,
+					isS3: true,
+					isWatched: true
 				},
 				take: 1,
 				orderBy
@@ -184,14 +187,17 @@ export const run = async (req: FastifyRequest, res: FastifyReply) => {
 		const { isWatched, isS3, ...modifiedFile } = file;
 		files.push({
 			...modifiedFile,
-			...constructFilePublicLink({ req, fileName: modifiedFile.name, isS3, isWatched })
+			...constructFilePublicLink({ req, fileName: modifiedFile.name, uuid: modifiedFile.uuid, isS3, isWatched })
 		});
 	}
 
 	const coverPublicLink = firstImage?.files[0]?.name
 		? constructFilePublicLink({
 				req,
-				fileName: firstImage.files[0].name
+				fileName: firstImage.files[0].name,
+				uuid: firstImage.files[0].uuid,
+				isS3: firstImage.files[0].isS3,
+				isWatched: firstImage.files[0].isWatched
 			})
 		: null;
 

@@ -6,7 +6,9 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { processFile } from '@safestorage/uploader-module';
 import slugify from '@sindresorhus/slugify';
 import type { FastifyReply } from 'fastify';
+import { v4 as uuidv4 } from 'uuid';
 import { z } from 'zod';
+import prisma from '@/structures/database.js';
 import type { RequestWithUser } from '@/structures/interfaces.js';
 import { http4xxErrorSchema } from '@/structures/schemas/HTTP4xxError.js';
 import { http5xxErrorSchema } from '@/structures/schemas/HTTP5xxError.js';
@@ -16,6 +18,7 @@ import { getUniqueFileIdentifier, constructFilePublicLink, deleteTmpFile, handle
 import { logError } from '@/utils/Logger.js';
 import { type UploadTarget, normalizeContentType, validateUploadTarget } from '@/utils/UploadHelpers.js';
 import { notifyUpload } from '@/utils/UploadNotifications.js';
+import { UPLOAD_SESSION_TTL_MS, generateSessionToken, hashSessionToken } from '@/utils/UploadSessions.js';
 import { getUsedQuota } from '@/utils/User.js';
 import { getHost } from '@/utils/Util.js';
 
@@ -40,7 +43,12 @@ export const schema = {
 		'safestorage-chunk-number': z.coerce.number().optional().describe('The chunk number.'),
 		'safestorage-chunks-total': z.coerce.number().optional().describe('The total number of chunks.'),
 		'safestorage-uuid': z.string().optional().describe('The uuid of the file.'),
-		'x-source-url': z.string().optional().describe('The source URL of the file.')
+		'x-source-url': z.string().optional().describe('The source URL of the file.'),
+		'x-source-creator': z.string().optional().describe('The creator or author of the source.'),
+		'x-source-creator-url': z.string().optional().describe('The URL of the creator profile.'),
+		'x-source-title': z.string().optional().describe('The title of the source.'),
+		'x-source-notes': z.string().optional().describe('Notes about the source.'),
+		'x-source-published-date': z.string().optional().describe('ISO date the source was published.')
 	}),
 	body: z
 		.object({
@@ -52,7 +60,12 @@ export const schema = {
 				.describe(
 					'The content type of the file. Defaults to application/octet-stream when it is empty or missing.'
 				),
-			sourceUrl: z.string().optional().describe('The source URL of the file.')
+			sourceUrl: z.string().optional().describe('The source URL of the file.'),
+			sourceCreator: z.string().optional(),
+			sourceCreatorUrl: z.string().optional(),
+			sourceTitle: z.string().optional(),
+			sourceNotes: z.string().optional(),
+			sourcePublishedDate: z.string().optional()
 		})
 		.or(z.null()),
 	response: {
@@ -65,6 +78,8 @@ export const schema = {
 				.describe('The URL of the file, or the pre-signed URL to upload it to when using network storage.'),
 			identifier: z.string().optional().describe('The identifier of the file on the network storage.'),
 			publicUrl: z.string().optional().describe('The public URL of the file.'),
+			sessionUuid: z.string().optional().describe('The upload session tracking this S3 upload.'),
+			sessionToken: z.string().optional().describe('Token required to manage an anonymous upload session.'),
 			multipart: z
 				.object({
 					uploadId: z.string().describe('The id of the S3 multipart upload.'),
@@ -108,10 +123,26 @@ export const uploadToNetworkStorage = async (req: RequestWithUser, res: FastifyR
 		A multipart body here (e.g. the setting was just switched on while a chunked
 		upload was in flight) is answered with a clear error instead of a crash.
 	*/
-	const { contentType, size, name } = (req.body ?? {}) as {
+	const {
+		contentType,
+		size,
+		name,
+		sourceUrl,
+		sourceCreator,
+		sourceCreatorUrl,
+		sourceTitle,
+		sourceNotes,
+		sourcePublishedDate
+	} = (req.body ?? {}) as {
 		contentType?: string;
 		name?: string;
 		size?: number;
+		sourceCreator?: string;
+		sourceCreatorUrl?: string;
+		sourceNotes?: string;
+		sourcePublishedDate?: string;
+		sourceTitle?: string;
+		sourceUrl?: string;
 	};
 	if (!size || !name) {
 		void res.badRequest('Missing file information');
@@ -170,6 +201,41 @@ export const uploadToNetworkStorage = async (req: RequestWithUser, res: FastifyR
 	}
 
 	const publicUrl = `${SETTINGS.S3PublicUrl || SETTINGS.S3Endpoint}/${newFilename}`;
+	const sessionToken = anonymous ? generateSessionToken() : undefined;
+	const metadata = Object.fromEntries(
+		Object.entries({
+			sourceUrl,
+			sourceCreator,
+			sourceCreatorUrl,
+			sourceTitle,
+			sourceNotes,
+			sourcePublishedDate
+		}).filter(([, value]) => value !== undefined)
+	);
+	const createUploadSession = async (options: { partSize?: number; s3UploadId?: string; totalChunks?: number }) =>
+		prisma.uploadSessions.create({
+			data: {
+				uuid: uuidv4(),
+				userId: req.user?.id ?? null,
+				anonymousTokenHash: sessionToken ? hashSessionToken(sessionToken) : null,
+				name,
+				size: String(size),
+				type: fileType,
+				chunkSize: options.partSize ?? size,
+				totalChunks: options.totalChunks ?? 1,
+				status: 'uploading',
+				storage: 's3',
+				albumId: target.albumId,
+				albumUuid: (req.headers.albumuuid as string | undefined) ?? null,
+				linkIdentifier: (req.headers.albumlink as string | undefined) ?? null,
+				s3Path: newFilename,
+				s3UploadId: options.s3UploadId ?? null,
+				partSize: options.partSize ?? null,
+				metadata: Object.keys(metadata).length ? JSON.stringify(metadata) : null,
+				expiresAt: new Date(Date.now() + UPLOAD_SESSION_TTL_MS)
+			},
+			select: { uuid: true }
+		});
 
 	try {
 		const { createS3Client } = await import('@/structures/s3.js');
@@ -187,11 +253,14 @@ export const uploadToNetworkStorage = async (req: RequestWithUser, res: FastifyR
 				}),
 				{ expiresIn: 3600 }
 			);
+			const session = await createUploadSession({});
 
 			await res.code(200).send({
 				url,
 				identifier: newFilename,
-				publicUrl
+				publicUrl,
+				sessionUuid: session.uuid,
+				...(sessionToken ? { sessionToken } : {})
 			});
 
 			return;
@@ -240,9 +309,17 @@ export const uploadToNetworkStorage = async (req: RequestWithUser, res: FastifyR
 			})
 		);
 
+		const session = await createUploadSession({
+			partSize,
+			s3UploadId: UploadId,
+			totalChunks: partsAmount
+		});
+
 		await res.code(200).send({
 			identifier: newFilename,
 			publicUrl,
+			sessionUuid: session.uuid,
+			...(sessionToken ? { sessionToken } : {}),
 			multipart: {
 				uploadId: UploadId,
 				partSize,
@@ -385,12 +462,17 @@ export const run = async (req: RequestWithUser, res: FastifyReply) => {
 				path: upload.path as string,
 				type: normalizeContentType(upload.metadata.type),
 				size: upload.metadata.size ?? '0',
-				sourceUrl: (req.headers['x-source-url'] as string) ?? undefined
+				sourceUrl: (req.headers['x-source-url'] as string) ?? undefined,
+				sourceCreator: (req.headers['x-source-creator'] as string) ?? undefined,
+				sourceCreatorUrl: (req.headers['x-source-creator-url'] as string) ?? undefined,
+				sourceTitle: (req.headers['x-source-title'] as string) ?? undefined,
+				sourceNotes: (req.headers['x-source-notes'] as string) ?? undefined,
+				sourcePublishedDate: (req.headers['x-source-published-date'] as string) ?? undefined
 			},
 			album: target.albumId
 		});
 
-		const linkData = constructFilePublicLink({ req, fileName: uploadedFile.name });
+		const linkData = constructFilePublicLink({ req, fileName: uploadedFile.name, uuid: uploadedFile.uuid });
 		// Construct public link
 		const fileWithLink = {
 			...uploadedFile,

@@ -2,12 +2,14 @@ import { CompleteMultipartUploadCommand, ListPartsCommand } from '@aws-sdk/clien
 import type { ListPartsCommandInput } from '@aws-sdk/client-s3';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
+import prisma from '@/structures/database.js';
 import type { RequestWithUser } from '@/structures/interfaces.js';
 import { http4xxErrorSchema } from '@/structures/schemas/HTTP4xxError.js';
 import { http5xxErrorSchema } from '@/structures/schemas/HTTP5xxError.js';
 import { SETTINGS } from '@/structures/settings.js';
 import { logError } from '@/utils/Logger.js';
-import { validateUploadTarget } from '@/utils/UploadHelpers.js';
+import { sendUploadTargetError, validateUploadTarget } from '@/utils/UploadHelpers.js';
+import { findOwnedUploadSession } from '@/utils/UploadSessions.js';
 
 export const schema = {
 	summary: 'Complete multipart upload',
@@ -26,7 +28,8 @@ export const schema = {
 	body: z.object({
 		uploadId: z.string().describe('The id of the multipart upload returned by the upload endpoint.'),
 		key: z.string().describe('The identifier of the file on the network storage.'),
-		size: z.number().optional().describe('The size of the file, used to verify that all parts arrived.')
+		size: z.number().optional().describe('The size of the file, used to verify that all parts arrived.'),
+		sessionUuid: z.string().optional().describe('The upload session tracking this S3 multipart upload.')
 	}),
 	response: {
 		200: z.object({
@@ -54,8 +57,27 @@ export const options = {
 export const run = async (req: RequestWithUser, res: FastifyReply) => {
 	if (!SETTINGS.useNetworkStorage) return res.internalServerError('Network storage is not enabled');
 
-	const { uploadId, key, size } = req.body as { key: string; size?: number; uploadId: string };
+	const { uploadId, key, size, sessionUuid } = req.body as {
+		key: string;
+		sessionUuid?: string;
+		size?: number;
+		uploadId: string;
+	};
 	if (!uploadId || !key) return res.badRequest('Missing multipart upload information');
+
+	const session = sessionUuid ? await findOwnedUploadSession(sessionUuid, req) : null;
+	if (sessionUuid) {
+		if (!session) return res.notFound('Upload session not found');
+		if (
+			session.storage !== 's3' ||
+			session.s3Path !== key ||
+			session.s3UploadId !== uploadId ||
+			(session.status !== 'uploading' && session.status !== 'uploaded')
+		) {
+			return res.badRequest('The upload session does not match this multipart upload');
+		}
+		if (session.expiresAt.getTime() <= Date.now()) return res.notFound('Upload session expired');
+	}
 
 	const validation = await validateUploadTarget({
 		albumUuid: req.headers.albumuuid as string,
@@ -64,7 +86,7 @@ export const run = async (req: RequestWithUser, res: FastifyReply) => {
 	});
 
 	if ('error' in validation) {
-		void res.code(validation.status).send({ message: validation.error });
+		sendUploadTargetError(res, validation);
 		return;
 	}
 
@@ -109,9 +131,15 @@ export const run = async (req: RequestWithUser, res: FastifyReply) => {
 			Completing a multipart upload with a missing part would silently store a
 			truncated file, so make sure everything arrived before committing it.
 		*/
-		if (size && parts.every(part => typeof part.Size === 'number')) {
+		if (session && parts.length !== session.totalChunks) {
+			void res.badRequest('Not all parts of the file were uploaded, please try again');
+			return;
+		}
+
+		const expectedSize = session ? Number(session.size) : size;
+		if (expectedSize && parts.every(part => typeof part.Size === 'number')) {
 			const uploadedSize = parts.reduce((total, part) => total + (part.Size ?? 0), 0);
-			if (uploadedSize !== size) {
+			if (uploadedSize !== expectedSize) {
 				void res.badRequest('Not all parts of the file were uploaded, please try again');
 				return;
 			}
@@ -128,11 +156,23 @@ export const run = async (req: RequestWithUser, res: FastifyReply) => {
 			})
 		);
 
+		if (session) {
+			await prisma.uploadSessions.update({
+				where: { id: session.id },
+				data: { status: 'uploaded' }
+			});
+		}
+
 		await res.code(200).send({ identifier: key });
 	} catch (error: any) {
 		logError(req.log, 'Could not complete the multipart upload', error);
 
 		if (error?.name === 'NoSuchUpload') {
+			if (session) {
+				await prisma.uploadSessions
+					.update({ where: { id: session.id }, data: { status: 'failed' } })
+					.catch(() => undefined);
+			}
 			void res.badRequest('The multipart upload does not exist (it may have expired or been aborted)');
 			return;
 		}

@@ -86,6 +86,8 @@ const formSchema = z.object({
 	S3PathStyle: z.boolean().optional(),
 	S3Endpoint: z.string().optional(),
 	S3PublicUrl: z.string().optional(),
+	S3Private: z.boolean().optional(),
+	S3StoreThumbnails: z.boolean().optional(),
 	// Other
 	generateZips: z.boolean().optional(),
 	generatedAlbumLength: z.coerce.number(),

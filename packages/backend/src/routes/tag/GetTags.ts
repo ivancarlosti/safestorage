@@ -1,6 +1,5 @@
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
-import type { Prisma } from '@/generated/prisma/client.js';
 import prisma from '@/structures/database.js';
 import type { RequestWithUser } from '@/structures/interfaces.js';
 import { http4xxErrorSchema } from '@/structures/schemas/HTTP4xxError.js';
@@ -11,7 +10,7 @@ import { responseMessageSchema } from '@/structures/schemas/ResponseMessage.js';
 
 export const schema = {
 	summary: 'Get tags',
-	description: 'Return a list of tags belonging to the user',
+	description: 'Return a list of tags belonging to the user, including hierarchy information',
 	tags: ['Tags'],
 	query: z.object({
 		page: queryPageSchema,
@@ -25,6 +24,14 @@ export const schema = {
 				z.object({
 					uuid: z.string().describe('The uuid of the tag.'),
 					name: z.string().describe('The name of the tag.'),
+					parents: z
+						.array(z.object({ uuid: z.string(), name: z.string() }))
+						.optional()
+						.describe('Parent tags.'),
+					children: z
+						.array(z.object({ uuid: z.string(), name: z.string() }))
+						.optional()
+						.describe('Child tags.'),
 					_count: z
 						.object({
 							files: z.number().describe('The number of files belonging to the tag.')
@@ -48,44 +55,36 @@ export const options = {
 export const run = async (req: RequestWithUser, res: FastifyReply) => {
 	const { page = 1, limit = 50, search = '' } = req.query as { limit?: number; page?: number; search?: string };
 
-	let dbSearchObject: Prisma.tagsCountArgs['where'] = {
-		userId: req.user.id
+	const where = {
+		userId: req.user.id,
+		...(search ? { name: { contains: search } } : {})
 	};
 
-	if (search) {
-		dbSearchObject = {
-			...dbSearchObject,
-			name: {
-				contains: search
-			}
-		};
-	}
-
-	const count = await prisma.tags.count({
-		where: dbSearchObject
-	});
+	const count = await prisma.tags.count({ where });
 
 	const tags = await prisma.tags.findMany({
 		take: limit,
 		skip: (page - 1) * limit,
-		where: dbSearchObject,
+		where,
 		select: {
 			uuid: true,
 			name: true,
-			_count: {
-				select: {
-					files: true
-				}
-			}
+			_count: { select: { files: true } },
+			parents: { select: { parent: { select: { uuid: true, name: true } } } },
+			children: { select: { child: { select: { uuid: true, name: true } } } }
 		},
-		orderBy: {
-			name: 'desc'
-		}
+		orderBy: { name: 'desc' }
 	});
 
 	return res.send({
 		message: 'Successfully fetched tags',
-		tags,
+		tags: tags.map(tag => ({
+			uuid: tag.uuid,
+			name: tag.name,
+			parents: tag.parents.map(relation => relation.parent),
+			children: tag.children.map(relation => relation.child),
+			_count: tag._count
+		})),
 		count
 	});
 };

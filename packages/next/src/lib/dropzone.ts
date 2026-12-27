@@ -44,8 +44,20 @@ export const processDropItem = async (item: DropItem | File, settings: Settings 
 };
 
 export type SignedUploadTarget =
-	| { endpoint: string; identifier: string; publicUrl: string }
-	| { identifier: string; multipart: MultipartUploadTarget; publicUrl: string };
+	| {
+			endpoint: string;
+			identifier: string;
+			publicUrl: string;
+			sessionToken?: string;
+			sessionUuid?: string;
+	  }
+	| {
+			identifier: string;
+			multipart: MultipartUploadTarget;
+			publicUrl: string;
+			sessionToken?: string;
+			sessionUuid?: string;
+	  };
 
 /*
 	Asks the backend how a file should be uploaded to the network storage:
@@ -77,10 +89,22 @@ export const getSignedUrl = async (
 		return { error: error.message };
 	}
 
-	const { url, identifier, publicUrl, multipart } = await response.json();
+	const { url, identifier, publicUrl, multipart, sessionUuid, sessionToken } = await response.json();
 	if (multipart) {
-		return { identifier, multipart: multipart as MultipartUploadTarget, publicUrl };
+		return {
+			identifier,
+			multipart: multipart as MultipartUploadTarget,
+			publicUrl,
+			...(sessionUuid ? { sessionUuid } : {}),
+			...(sessionToken ? { sessionToken } : {})
+		};
 	}
 
-	return { endpoint: url, identifier, publicUrl };
+	return {
+		endpoint: url,
+		identifier,
+		publicUrl,
+		...(sessionUuid ? { sessionUuid } : {}),
+		...(sessionToken ? { sessionToken } : {})
+	};
 };

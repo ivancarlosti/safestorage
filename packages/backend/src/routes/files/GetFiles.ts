@@ -1,8 +1,7 @@
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
-import type { Prisma } from '@/generated/prisma/client.js';
 import prisma from '@/structures/database.js';
-import type { RequestWithUser, ExtendedFile } from '@/structures/interfaces.js';
+import type { ExtendedFile, RequestWithUser } from '@/structures/interfaces.js';
 import { fileAsUserSchema } from '@/structures/schemas/FileAsUser.js';
 import { http4xxErrorSchema } from '@/structures/schemas/HTTP4xxError.js';
 import { http5xxErrorSchema } from '@/structures/schemas/HTTP5xxError.js';
@@ -10,6 +9,7 @@ import { queryLimitSchema } from '@/structures/schemas/QueryLimit.js';
 import { queryPageSchema } from '@/structures/schemas/QueryPage.js';
 import { responseMessageSchema } from '@/structures/schemas/ResponseMessage.js';
 import { constructFilePublicLink } from '@/utils/File.js';
+import { buildFileWhere, fileListSelect } from '@/utils/FileQueries.js';
 
 export const schema = {
 	summary: 'Get files',
@@ -18,7 +18,16 @@ export const schema = {
 	query: z.object({
 		page: queryPageSchema,
 		limit: queryLimitSchema,
-		search: z.string().optional().describe('The text you want to search within your files.')
+		search: z.string().optional().describe('The text you want to search within your files.'),
+		withoutAlbums: z
+			.enum(['true', 'false', '1', '0'])
+			.optional()
+			.describe('Only return files that are not in any album.'),
+		type: z.string().optional().describe('Filter by MIME type or MIME group (image, video, application/pdf…).'),
+		tagUuid: z.string().optional().describe('Only return files attached to this tag.'),
+		albumUuid: z.string().optional().describe('Only return files attached to this album.'),
+		source: z.string().optional().describe('Filter by source URL.'),
+		creator: z.string().optional().describe('Filter by source creator.')
 	}),
 	response: {
 		200: z.object({
@@ -38,74 +47,58 @@ export const options = {
 };
 
 export const run = async (req: RequestWithUser, res: FastifyReply) => {
-	const { page = 1, limit = 50, search = '' } = req.query as { limit?: number; page?: number; search?: string };
-
-	let dbSearchObject: Prisma.filesCountArgs['where'] = {
-		userId: req.user.id
+	const {
+		page = 1,
+		limit = 50,
+		search = '',
+		withoutAlbums,
+		type,
+		tagUuid,
+		albumUuid,
+		source,
+		creator
+	} = req.query as {
+		albumUuid?: string;
+		creator?: string;
+		limit?: number;
+		page?: number;
+		search?: string;
+		source?: string;
+		tagUuid?: string;
+		type?: string;
+		withoutAlbums?: '0' | '1' | 'false' | 'true';
 	};
 
-	if (search) {
-		dbSearchObject = {
-			...dbSearchObject,
-			OR: [
-				{
-					name: {
-						contains: search
-					}
-				},
-				{
-					original: {
-						contains: search
-					}
-				},
-				{
-					tags: {
-						some: {
-							name: {
-								contains: search
-							}
-						}
-					}
-				}
-			]
-		};
-	}
-
-	const count = await prisma.files.count({
-		where: dbSearchObject
+	const dbSearchObject = buildFileWhere(req.user.id, {
+		search,
+		withoutAlbums: withoutAlbums === 'true' || withoutAlbums === '1',
+		...(type ? { type } : {}),
+		...(tagUuid ? { tagUuid } : {}),
+		...(albumUuid ? { albumUuid } : {}),
+		...(source ? { source } : {}),
+		...(creator ? { creator } : {})
 	});
+
+	const count = await prisma.files.count({ where: dbSearchObject });
 
 	const files = (await prisma.files.findMany({
 		take: limit,
 		skip: (page - 1) * limit,
 		where: dbSearchObject,
-		select: {
-			createdAt: true,
-			editedAt: true,
-			hash: true,
-			ip: true,
-			name: true,
-			original: true,
-			size: true,
-			type: true,
-			uuid: true,
-			quarantine: true,
-			isS3: true,
-			isWatched: true,
-			sourceUrl: true
-		},
-		orderBy: {
-			createdAt: 'desc'
-		}
-	})) as ExtendedFile[] | [];
+		select: fileListSelect,
+		orderBy: { createdAt: 'desc' }
+	})) as unknown as ExtendedFile[];
 
-	const readyFiles = [];
-	for (const file of files) {
-		readyFiles.push({
-			...file,
-			...constructFilePublicLink({ req, fileName: file.name, isS3: file.isS3, isWatched: file.isWatched })
-		});
-	}
+	const readyFiles = files.map(file => ({
+		...file,
+		...constructFilePublicLink({
+			req,
+			fileName: file.name,
+			uuid: file.uuid,
+			isS3: file.isS3,
+			isWatched: file.isWatched
+		})
+	}));
 
 	return res.send({
 		message: 'Successfully retrieved files',

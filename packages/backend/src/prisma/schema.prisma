@@ -24,6 +24,7 @@ model users {
 	apiKeys apiKeys[]
 	twoFactor twoFactor?
 	auditLogs auditLogs[]
+	uploadSessions uploadSessions[]
 }
 
 model sessions {
@@ -114,6 +115,14 @@ model files {
 	hash String
 	ip String
 	sourceUrl String? @db.VarChar(1024)
+	sourceCreator String? @db.VarChar(255)
+	sourceCreatorUrl String? @db.VarChar(1024)
+	sourceTitle String? @db.VarChar(512)
+	sourceNotes String? @db.Text
+	sourcePublishedDate DateTime?
+	width Int?
+	height Int?
+	processingStatus String @db.VarChar(32) @default("pending")
 	isS3 Boolean @default(false)
 	isWatched Boolean @default(false)
 	createdAt DateTime @default(now())
@@ -123,6 +132,8 @@ model files {
 	tags tags[]
 	quarantine Boolean @default(false)
 	quarantineFile quarantineFiles?
+
+	@@index([hash, size])
 }
 
 model quarantineFiles {
@@ -251,6 +262,8 @@ model settings {
 	smtpPassword String @default("")
 	smtpFrom String @default("")
 	altchaEnabled Boolean @default(true)
+	S3StoreThumbnails Boolean @default(false)
+	S3Private Boolean @default(false)
 }
 
 model statistics {
@@ -269,6 +282,60 @@ model tags {
 	createdAt DateTime @default(now())
 	editedAt  DateTime?
 	files files[]
+	parents tagRelations[] @relation("ChildTag")
+	children tagRelations[] @relation("ParentTag")
+}
+
+model tagRelations {
+	parentId Int
+	childId Int
+	parent tags @relation("ParentTag", fields: [parentId], references: [id], onDelete: Cascade)
+	child tags @relation("ChildTag", fields: [childId], references: [id], onDelete: Cascade)
+
+	@@id([parentId, childId])
+	@@index([childId])
+}
+
+model uploadSessions {
+	id Int @id @default(autoincrement())
+	uuid String @unique
+	userId Int?
+	anonymousTokenHash String?
+	name String @db.VarChar(1024)
+	size String
+	type String @db.VarChar(255)
+	chunkSize Int
+	totalChunks Int
+	status String @db.VarChar(32) @default("uploading")
+	storage String @db.VarChar(16) @default("local")
+	albumId Int?
+	albumUuid String? @db.VarChar(191)
+	linkIdentifier String? @db.VarChar(191)
+	s3Path String? @db.VarChar(1024)
+	s3UploadId String? @db.VarChar(1024)
+	partSize Int?
+	metadata String? @db.Text
+	result String? @db.LongText
+	expiresAt DateTime
+	createdAt DateTime @default(now())
+	updatedAt DateTime @updatedAt
+	user users? @relation(fields: [userId], references: [id], onDelete: SetNull)
+	chunks uploadChunks[]
+
+	@@index([userId])
+	@@index([expiresAt])
+}
+
+model uploadChunks {
+	id Int @id @default(autoincrement())
+	sessionId Int
+	index Int
+	size Int
+	hash String? @db.VarChar(128)
+	createdAt DateTime @default(now())
+	session uploadSessions @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+	@@unique([sessionId, index])
 }
 
 model invites {

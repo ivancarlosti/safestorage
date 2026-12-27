@@ -107,6 +107,8 @@ export const loadSettings = async (force = false) => {
 		SETTINGS.S3Endpoint = settingsTable.S3Endpoint;
 		SETTINGS.S3PathStyle = settingsTable.S3PathStyle;
 		SETTINGS.S3PublicUrl = settingsTable.S3PublicUrl;
+		SETTINGS.S3Private = settingsTable.S3Private;
+		SETTINGS.S3StoreThumbnails = settingsTable.S3StoreThumbnails;
 		SETTINGS.privacyPolicyPageContent = settingsTable.privacyPolicyPageContent;
 		SETTINGS.termsOfServicePageContent = settingsTable.termsOfServicePageContent;
 		SETTINGS.rulesPageContent = settingsTable.rulesPageContent;
@@ -178,6 +180,8 @@ export const loadSettings = async (force = false) => {
 		S3PathStyle: false,
 		S3Endpoint: '',
 		S3PublicUrl: '',
+		S3Private: false,
+		S3StoreThumbnails: false,
 		privacyPolicyPageContent: '',
 		termsOfServicePageContent: '',
 		rulesPageContent: '',
@@ -570,6 +574,22 @@ const SETTINGS_META = {
 		description: 'The public URL for the S3 bucket. Needed for AWS S3, not sure for others.',
 		name: 'S3 Public URL',
 		example: 'https://safestorage.s3.us-east-1.amazonaws.com',
+		category: 'uploads'
+	},
+	S3Private: {
+		type: 'boolean',
+		description:
+			'Serve S3 files through SafeStorage using short-lived signed URLs instead of requiring a public bucket.',
+		name: 'S3 Private Bucket',
+		notice: 'When enabled, generated links point at /api/file/:uuid/raw and /api/file/:uuid/download, which redirect to short-lived presigned URLs.',
+		category: 'uploads'
+	},
+	S3StoreThumbnails: {
+		type: 'boolean',
+		description:
+			'Store generated WebP thumbnails and WebM video previews in the S3 bucket instead of only on local disk.',
+		name: 'Store Thumbnails in S3',
+		notice: 'Requires network storage. Existing thumbnails keep working at the same URLs.',
 		category: 'uploads'
 	},
 	privacyPolicyPageContent: {

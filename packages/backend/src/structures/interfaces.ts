@@ -50,6 +50,11 @@ export interface FileInProgress {
 	path: string;
 	size: string;
 	sourceUrl?: string | undefined;
+	sourceCreator?: string | undefined;
+	sourceCreatorUrl?: string | undefined;
+	sourceTitle?: string | undefined;
+	sourceNotes?: string | undefined;
+	sourcePublishedDate?: string | undefined;
 	type: string;
 }
 
@@ -68,6 +73,14 @@ export interface File {
 	};
 	size: number;
 	sourceUrl?: string | null;
+	sourceCreator?: string | null;
+	sourceCreatorUrl?: string | null;
+	sourceTitle?: string | null;
+	sourceNotes?: string | null;
+	sourcePublishedDate?: Date | string | null;
+	width?: number | null;
+	height?: number | null;
+	processingStatus?: string;
 	type: string;
 	userId?: number | null;
 	// id: number;
@@ -125,7 +138,9 @@ export interface Settings {
 	S3Bucket: string;
 	S3Endpoint: string;
 	S3PathStyle: boolean;
+	S3Private: boolean;
 	S3PublicUrl: string;
+	S3StoreThumbnails: boolean;
 	S3Region: string;
 	S3SecretKey: string;
 	anonymousUploadsEnabled: boolean;

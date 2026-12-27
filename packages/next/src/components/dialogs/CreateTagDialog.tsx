@@ -18,6 +18,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { createTag } from '@/actions/TagsActions';
+import { TagParentPicker } from '@/components/TagParentPicker';
 
 export function CreateTagDialog({ className }: { readonly className?: string }) {
 	const [open, setOpen] = useState(false);
@@ -62,6 +63,7 @@ export function CreateTagDialog({ className }: { readonly className?: string }) 
 							</Label>
 							<Input id="name" name="name" placeholder="New tag name" className="col-span-3" />
 						</div>
+						<TagParentPicker />
 					</div>
 					<DialogFooter>
 						<Button type="submit">Create</Button>

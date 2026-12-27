@@ -247,6 +247,7 @@ export const createZip = (files: string[], albumUuid: string) => {
 export const constructFilePublicLink = ({
 	req,
 	fileName,
+	uuid,
 	quarantine = false,
 	isS3 = false,
 	isWatched = false
@@ -256,21 +257,36 @@ export const constructFilePublicLink = ({
 	isWatched?: boolean;
 	quarantine?: boolean;
 	req: FastifyRequest;
+	uuid?: string;
 }) => {
 	const host = SETTINGS.serveUploadsFrom ? SETTINGS.serveUploadsFrom : getHost(req);
+	const privateS3 = isS3 && SETTINGS.S3Private && Boolean(uuid);
+	const s3Base = `${SETTINGS.S3PublicUrl || SETTINGS.S3Endpoint}`.replace(/\/+$/, '');
 	const data = {
-		url: isS3
-			? `${SETTINGS.S3PublicUrl || SETTINGS.S3Endpoint}${quarantine ? '/quarantine' : ''}/${fileName}`
-			: `${host}${quarantine ? '/quarantine' : ''}${isWatched ? '/live' : ''}/${fileName}`,
+		url: privateS3
+			? `${host}/api/file/${uuid}/${quarantine ? 'download' : 'raw'}`
+			: isS3
+				? `${s3Base}${quarantine ? '/quarantine' : ''}/${fileName}`
+				: `${host}${quarantine ? '/quarantine' : ''}${isWatched ? '/live' : ''}/${fileName}`,
 		thumb: '',
 		preview: ''
 	};
 
 	const { thumb, preview } = getFileThumbnail(fileName) ?? {};
 	if (thumb) {
-		data.thumb = `${host}/thumbs/${thumb}`;
-		if (preview) {
-			data.preview = `${host}/thumbs/preview/${preview}`;
+		if (isS3 && SETTINGS.S3StoreThumbnails) {
+			if (privateS3) {
+				data.thumb = `${host}/api/file/${uuid}/thumb`;
+				if (preview) data.preview = `${host}/api/file/${uuid}/preview`;
+			} else {
+				data.thumb = `${s3Base}/thumbnails/${thumb}`;
+				if (preview) data.preview = `${s3Base}/thumbnails/preview/${preview}`;
+			}
+		} else {
+			data.thumb = `${host}/thumbs/${thumb}`;
+			if (preview) {
+				data.preview = `${host}/thumbs/preview/${preview}`;
+			}
 		}
 	}
 
@@ -383,6 +399,12 @@ export const storeFileToDb = async (
 		hash: file.hash,
 		ip: file.ip,
 		sourceUrl: file.sourceUrl ?? null,
+		sourceCreator: file.sourceCreator ?? null,
+		sourceCreatorUrl: file.sourceCreatorUrl ?? null,
+		sourceTitle: file.sourceTitle ?? null,
+		sourceNotes: file.sourceNotes ?? null,
+		sourcePublishedDate: file.sourcePublishedDate ? new Date(file.sourcePublishedDate) : null,
+		processingStatus: 'completed',
 		isS3: file.isS3,
 		isWatched: file.isWatched,
 		createdAt: now,
@@ -432,6 +454,13 @@ export const updateFileOnDb = async (user: RequestUser | User | undefined, file:
 		size: file.size,
 		hash: file.hash,
 		ip: file.ip,
+		sourceUrl: file.sourceUrl ?? null,
+		sourceCreator: file.sourceCreator ?? null,
+		sourceCreatorUrl: file.sourceCreatorUrl ?? null,
+		sourceTitle: file.sourceTitle ?? null,
+		sourceNotes: file.sourceNotes ?? null,
+		sourcePublishedDate: file.sourcePublishedDate ? new Date(file.sourcePublishedDate) : null,
+		processingStatus: 'completed',
 		isS3: file.isS3,
 		isWatched: file.isWatched,
 		createdAt: now,
@@ -529,7 +558,18 @@ export const handleUploadFile = async ({
 }: {
 	album?: number | null | undefined;
 	ip: string;
-	upload: { name: string; path: string; size: string; sourceUrl?: string; type: string };
+	upload: {
+		name: string;
+		path: string;
+		size: string;
+		sourceUrl?: string;
+		sourceCreator?: string;
+		sourceCreatorUrl?: string;
+		sourceTitle?: string;
+		sourceNotes?: string;
+		sourcePublishedDate?: string;
+		type: string;
+	};
 	user?: RequestUser | User | undefined;
 }) => {
 	// Assign a unique identifier to the file
@@ -557,6 +597,11 @@ export const handleUploadFile = async ({
 		hash: await hashFile(upload.path),
 		ip,
 		sourceUrl: upload.sourceUrl,
+		sourceCreator: upload.sourceCreator,
+		sourceCreatorUrl: upload.sourceCreatorUrl,
+		sourceTitle: upload.sourceTitle,
+		sourceNotes: upload.sourceNotes,
+		sourcePublishedDate: upload.sourcePublishedDate,
 		isS3: false,
 		isWatched: false
 	};

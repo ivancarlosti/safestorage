@@ -25,7 +25,7 @@ type UploadNotificationInput = {
 	links: { preview?: string; thumb?: string; url: string };
 	origin?: string;
 	target: UploadTarget;
-	uploader?: string;
+	uploader?: string | undefined;
 };
 
 const albumNotificationContext = async (albumId: number) => {

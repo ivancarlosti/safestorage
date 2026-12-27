@@ -19,6 +19,7 @@ import { jumpstartStatistics } from './utils/StatsGenerator.js';
 import { isTrustedOrigin } from './utils/TrustedOrigins.js';
 import { startUpdateCheckSchedule } from './utils/UpdateCheck.js';
 import { applyUploadSecurityHeaders } from './utils/UploadSecurity.js';
+import { cleanupExpiredUploadSessions } from './utils/UploadSessions.js';
 import { createConfiguredAccounts, VERSION } from './utils/Util.js';
 import { fileWatcher, getFileWatcher } from './utils/Watcher.js';
 
@@ -133,6 +134,8 @@ const start = async () => {
 
 	// Enable form-data parsing
 	server.addContentTypeParser('multipart/form-data', (_, __, done) => done(null));
+	// Raw chunk bodies for resumable upload sessions are streamed straight to disk.
+	server.addContentTypeParser('application/octet-stream', (_req, payload, done) => done(null, payload));
 
 	// Add decorator for the user object to use with FastifyRequest
 	server.decorateRequest('user', '');
@@ -162,6 +165,7 @@ const start = async () => {
 					'albumlink',
 					'x-album-visitor',
 					'X-API-KEY',
+					'X-Upload-Session-Token',
 					// @safestorage/uploader headers
 					'safestorage-chunk-number',
 					'safestorage-chunks-total',
@@ -232,8 +236,9 @@ const start = async () => {
 		async () => {
 			try {
 				await cleanExpiredSessions();
+				await cleanupExpiredUploadSessions();
 			} catch (error) {
-				logError(server.log, 'Could not clean expired sessions', error);
+				logError(server.log, 'Could not clean expired sessions or upload sessions', error);
 			}
 		},
 		60 * 60 * 1000

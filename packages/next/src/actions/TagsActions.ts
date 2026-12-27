@@ -7,13 +7,15 @@ import { getToken } from './utils';
 
 export const createTag = async (_: any, form: FormData) => {
 	const name = form.get('name') as string;
+	const parentUuids = form.getAll('parentUuids').filter((value): value is string => typeof value === 'string');
 	if (!name) return { message: 'Name is required', type: MessageType.Error };
 
 	try {
 		const { error } = await request.post({
 			url: 'tag/create',
 			body: {
-				name
+				name,
+				...(parentUuids.length ? { parentUuids } : {})
 			},
 			headers: {
 				authorization: `Bearer ${await getToken()}`

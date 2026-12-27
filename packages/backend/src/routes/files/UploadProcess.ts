@@ -5,6 +5,7 @@ import { finished } from 'node:stream/promises';
 import { DeleteObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
+import prisma from '@/structures/database.js';
 import type { RequestWithUser } from '@/structures/interfaces.js';
 import { http4xxErrorSchema } from '@/structures/schemas/HTTP4xxError.js';
 import { http5xxErrorSchema } from '@/structures/schemas/HTTP5xxError.js';
@@ -14,8 +15,9 @@ import { storeFileToDb, constructFilePublicLink, checkFileHashOnDB, deleteTmpFil
 import { logError } from '@/utils/Logger.js';
 import { fetchNetworkStorageFile, getNetworkStorageTmpPath, isValidFileIdentifier } from '@/utils/NetworkStorage.js';
 import { generateThumbnails, imageExtensions, videoExtensions } from '@/utils/Thumbnails.js';
-import { normalizeContentType, validateUploadTarget } from '@/utils/UploadHelpers.js';
+import { normalizeContentType, sendUploadTargetError, validateUploadTarget } from '@/utils/UploadHelpers.js';
 import { notifyUpload } from '@/utils/UploadNotifications.js';
+import { findOwnedUploadSession, parseSessionMetadata } from '@/utils/UploadSessions.js';
 import { getHost } from '@/utils/Util.js';
 
 export const schema = {
@@ -39,7 +41,13 @@ export const schema = {
 			.string()
 			.optional()
 			.describe('The type of the file. Defaults to application/octet-stream when it is missing.'),
-		sourceUrl: z.string().optional().describe('The source URL of the file.')
+		sourceUrl: z.string().optional().describe('The source URL of the file.'),
+		sourceCreator: z.string().optional(),
+		sourceCreatorUrl: z.string().optional(),
+		sourceTitle: z.string().optional(),
+		sourceNotes: z.string().optional(),
+		sourcePublishedDate: z.string().optional(),
+		sessionUuid: z.string().optional()
 	}),
 	response: {
 		200: z.object({
@@ -69,26 +77,67 @@ export const options = {
 export const run = async (req: RequestWithUser, res: FastifyReply) => {
 	if (!SETTINGS.useNetworkStorage) return res.internalServerError('Network storage is not enabled');
 
-	const { identifier, name, type, sourceUrl } = req.body as {
+	const {
+		identifier,
+		name,
+		type,
+		sourceUrl,
+		sourceCreator,
+		sourceCreatorUrl,
+		sourceTitle,
+		sourceNotes,
+		sourcePublishedDate,
+		sessionUuid
+	} = req.body as {
 		identifier: string;
 		name: string;
+		sessionUuid?: string;
+		sourceCreator?: string;
+		sourceCreatorUrl?: string;
+		sourceNotes?: string;
+		sourcePublishedDate?: string;
+		sourceTitle?: string;
 		sourceUrl?: string;
 		type?: string;
 	};
 	if (!identifier || !name) return res.badRequest('Missing file identifier');
 	if (!isValidFileIdentifier(identifier)) return res.badRequest('Invalid file identifier');
 
+	let session = sessionUuid ? await findOwnedUploadSession(sessionUuid, req) : null;
+	if (sessionUuid) {
+		if (!session) return res.notFound('Upload session not found');
+		if (session.storage !== 's3' || session.s3Path !== identifier) {
+			return res.badRequest('The upload session does not match this file');
+		}
+		if (session.status === 'completed' || session.status === 'cancelled' || session.status === 'failed') {
+			return res.conflict('The upload session can no longer be processed');
+		}
+		if (session.expiresAt.getTime() <= Date.now()) return res.notFound('Upload session expired');
+	} else {
+		// Older clients do not send the session id: match the pending S3 session
+		// created by /upload so it is closed and never cleaned up as an orphan.
+		session = await prisma.uploadSessions.findFirst({
+			where: {
+				storage: 's3',
+				s3Path: identifier,
+				status: { in: ['uploading', 'uploaded'] },
+				...(req.user ? { userId: req.user.id } : { userId: null })
+			},
+			orderBy: { createdAt: 'desc' }
+		});
+	}
+
 	const { createS3Client } = await import('@/structures/s3.js');
 	const S3Client = createS3Client();
 
 	const validation = await validateUploadTarget({
-		albumUuid: req.headers.albumuuid as string,
-		linkIdentifier: req.headers.albumlink as string,
+		albumUuid: (session?.albumUuid ?? req.headers.albumuuid) as string | undefined,
+		linkIdentifier: (session?.linkIdentifier ?? req.headers.albumlink) as string | undefined,
 		user: req.user
 	});
 
 	if ('error' in validation) {
-		void res.code(validation.status).send({ message: validation.error });
+		sendUploadTargetError(res, validation);
 		return;
 	}
 
@@ -115,6 +164,14 @@ export const run = async (req: RequestWithUser, res: FastifyReply) => {
 		return res.internalServerError('Failed to fetch file');
 	}
 
+	if (session && Number(session.size) !== fileSize) {
+		await S3Client.send(new DeleteObjectCommand({ Bucket: SETTINGS.S3Bucket, Key: identifier }));
+		await prisma.uploadSessions
+			.update({ where: { id: session.id }, data: { status: 'failed' } })
+			.catch(() => undefined);
+		return res.badRequest('The uploaded file size does not match the upload session');
+	}
+
 	const extension = path.extname(identifier);
 
 	if (SETTINGS.blockedExtensions.includes(extension.toLowerCase())) {
@@ -124,6 +181,9 @@ export const run = async (req: RequestWithUser, res: FastifyReply) => {
 		});
 
 		await S3Client.send(command);
+		if (session) {
+			await prisma.uploadSessions.update({ where: { id: session.id }, data: { status: 'failed' } });
+		}
 		return res.badRequest('File type is not allowed.');
 	}
 
@@ -134,8 +194,13 @@ export const run = async (req: RequestWithUser, res: FastifyReply) => {
 		});
 
 		await S3Client.send(command);
+		if (session) {
+			await prisma.uploadSessions.update({ where: { id: session.id }, data: { status: 'failed' } });
+		}
 		return res.payloadTooLarge('File is too big');
 	}
+
+	const sessionMeta = parseSessionMetadata(session?.metadata);
 
 	const file = {
 		name: identifier,
@@ -148,7 +213,12 @@ export const run = async (req: RequestWithUser, res: FastifyReply) => {
 		ip: req.ip,
 		isS3: true,
 		isWatched: false,
-		sourceUrl
+		sourceUrl: sourceUrl ?? sessionMeta.sourceUrl,
+		sourceCreator: sourceCreator ?? sessionMeta.sourceCreator,
+		sourceCreatorUrl: sourceCreatorUrl ?? sessionMeta.sourceCreatorUrl,
+		sourceTitle: sourceTitle ?? sessionMeta.sourceTitle,
+		sourceNotes: sourceNotes ?? sessionMeta.sourceNotes,
+		sourcePublishedDate: sourcePublishedDate ?? sessionMeta.sourcePublishedDate
 	};
 
 	let uploadedFile;
@@ -198,12 +268,24 @@ export const run = async (req: RequestWithUser, res: FastifyReply) => {
 		}
 	}
 
-	const linkData = constructFilePublicLink({ req, fileName: uploadedFile.name, isS3: true });
+	const linkData = constructFilePublicLink({
+		req,
+		fileName: uploadedFile.name,
+		uuid: uploadedFile.uuid,
+		isS3: true
+	});
 	// Construct public link
 	const fileWithLink = {
 		...uploadedFile,
 		...linkData
 	};
+
+	if (session) {
+		await prisma.uploadSessions.update({
+			where: { id: session.id },
+			data: { status: 'completed', result: JSON.stringify(fileWithLink) }
+		});
+	}
 
 	await res.code(200).send(fileWithLink);
 

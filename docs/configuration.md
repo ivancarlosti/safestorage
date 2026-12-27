@@ -117,6 +117,8 @@ _(`port`, `host`, `statisticsCron`, `updateCheckCron` and `enabledStatistics` ar
 | `S3PathStyle`                            | boolean | `false`                                       | Use path-style requests (usually `true` for non-AWS providers).                   |
 | `S3Endpoint`                             | string  | _(empty)_                                     | Custom endpoint; leave empty for AWS S3.                                          |
 | `S3PublicUrl`                            | string  | _(empty)_                                     | Public base URL of the bucket (needed for AWS S3).                                |
+| `S3Private`                              | boolean | `false`                                       | Serve S3 files via short-lived presigned URLs through `/api/file/:uuid/raw` / `/download` instead of a public bucket. |
+| `S3StoreThumbnails`                      | boolean | `false`                                       | Store generated WebP thumbnails and WebM video previews in the S3 bucket.          |
 
 ### Users
 

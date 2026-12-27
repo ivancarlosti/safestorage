@@ -9,7 +9,8 @@ export const fetchEndpoint = async (
 	currentPage: number,
 	currentLimit: number,
 	search = '',
-	publicOnly = false
+	publicOnly = false,
+	withoutAlbums = false
 ) => {
 	const commonQuery = {
 		page: currentPage,
@@ -147,7 +148,8 @@ export const fetchEndpoint = async (
 			return request.get({
 				url: 'files',
 				query: {
-					...commonQuery
+					...commonQuery,
+					...(withoutAlbums ? { withoutAlbums: 'true' } : {})
 				},
 				headers,
 				options: {

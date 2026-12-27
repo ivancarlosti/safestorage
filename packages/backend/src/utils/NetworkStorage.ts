@@ -1,5 +1,7 @@
 import path from 'node:path';
 import { URL } from 'node:url';
+import { GetObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { SETTINGS } from '@/structures/settings.js';
 import { tmpUploadPath } from '@/utils/File.js';
 
@@ -50,8 +52,31 @@ export const constructNetworkStorageUrl = (identifier: string) => {
  * Fetches a file from network storage. Redirects are treated as errors so a
  * stored object can not bounce the request towards another host.
  */
-export const fetchNetworkStorageFile = async (identifier: string) =>
-	fetch(constructNetworkStorageUrl(identifier), { redirect: 'error' });
+export const createPresignedDownloadUrl = async (
+	key: string,
+	options: { attachmentName?: string; expiresIn?: number; inline?: boolean; ownedByOnly?: boolean } = {}
+) => {
+	if (options.ownedByOnly && !isValidFileIdentifier(key)) throw new Error('Invalid network storage file identifier');
+	const { createS3Client } = await import('@/structures/s3.js');
+	const command = new GetObjectCommand({
+		Bucket: SETTINGS.S3Bucket,
+		Key: key,
+		...(options.attachmentName
+			? {
+					ResponseContentDisposition: `${options.inline === true ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(options.attachmentName)}`
+				}
+			: {})
+	});
+	return getSignedUrl(createS3Client(), command, { expiresIn: options.expiresIn ?? 3600 });
+};
+
+export const fetchNetworkStorageFile = async (identifier: string) => {
+	if (SETTINGS.S3Private && SETTINGS.S3Bucket) {
+		const url = await createPresignedDownloadUrl(identifier, { ownedByOnly: true });
+		return fetch(url, { redirect: 'error' });
+	}
+	return fetch(constructNetworkStorageUrl(identifier), { redirect: 'error' });
+};
 
 /**
  * The local path a file fetched from network storage is temporarily written to

@@ -51,6 +51,14 @@ export type File = {
 	quarantine: boolean;
 	size: number;
 	sourceUrl?: string | null;
+	sourceCreator?: string | null;
+	sourceCreatorUrl?: string | null;
+	sourceTitle?: string | null;
+	sourceNotes?: string | null;
+	sourcePublishedDate?: string | null;
+	width?: number | null;
+	height?: number | null;
+	processingStatus?: string;
 	thumb: string;
 	type: string;
 	url: string;
@@ -76,6 +84,7 @@ export type PageQuery = {
 	page?: number;
 	publicOnly?: boolean;
 	search?: string;
+	withoutAlbums?: string;
 };
 
 export interface FileWithAdditionalData extends File {
@@ -289,6 +298,8 @@ export interface TagWithCount extends Tag {
 	_count: {
 		files: number;
 	};
+	parents?: Tag[];
+	children?: Tag[];
 }
 
 export interface StorageQuota {
