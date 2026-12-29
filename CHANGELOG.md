@@ -1,3 +1,10 @@
+## [9.1.1](https://github.com/ivancarlosti/safestorage/compare/v9.1.0...v9.1.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* **security:** sandbox local uploads served by the raw file route ([ea5c4ff](https://github.com/ivancarlosti/safestorage/commit/ea5c4fff95ba25889ff3b86428eec67629408f6c))
+
 # [9.1.0](https://github.com/ivancarlosti/safestorage/compare/v9.0.0...v9.1.0) (2026-12-27)
 
 
