@@ -168,7 +168,7 @@ X-Content-Type-Options: nosniff
 Access-Control-Allow-Origin: *
 ```
 
-The `sandbox` directive moves the document to an opaque origin with scripts, plugins and forms disabled, so a script inside an uploaded file cannot call `/api` with the token cookie of whoever opens the link (GHSA-7hmq-gf2f-c9c9). `nosniff` stops a file from being re-interpreted as another type, and the CORS header lets native media viewers fetch the file from that opaque origin. The headers are added **only** to files served from `/app/uploads` — the Next.js fallback and the API are untouched. The dev server sends the same headers from [`packages/backend/src/utils/UploadSecurity.ts`](../packages/backend/src/utils/UploadSecurity.ts).
+The `sandbox` directive moves the document to an opaque origin with scripts, plugins and forms disabled, so a script inside an uploaded file cannot call `/api` with the token cookie of whoever opens the link (GHSA-7hmq-gf2f-c9c9). `nosniff` stops a file from being re-interpreted as another type, and the CORS header lets native media viewers fetch the file from that opaque origin. The headers are applied to files served from `/app/uploads` and to local uploads streamed by the API's `/api/file/:uuid/raw` route. The Next.js fallback is untouched. The dev server and the raw route both use [`packages/backend/src/utils/UploadSecurity.ts`](../packages/backend/src/utils/UploadSecurity.ts).
 
 If you serve `/app/uploads` from your own proxy, CDN or bucket instead of this image, replicate those headers there. Blocking extensions is not enough: files uploaded before the change stay in the folder, and the headers are what neutralise them.
 

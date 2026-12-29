@@ -12,7 +12,9 @@
 	that opaque origin.
 
 	Keep these values in sync with the uploads `location` in
-	container/nginx.conf, which serves the same folder in production.
+	container/nginx.conf, which serves the same folder in production. The
+	backend's local `/api/file/:uuid/raw` route applies them too, because it
+	streams the same untrusted file from the application origin.
 */
 export const UPLOAD_CONTENT_SECURITY_POLICY =
 	"sandbox; script-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'";

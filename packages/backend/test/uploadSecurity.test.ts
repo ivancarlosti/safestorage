@@ -3,13 +3,19 @@ import { readFileSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import process from 'node:process';
 import { after, before, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import fstatic from '@fastify/static';
 import fastify, { type FastifyInstance } from 'fastify';
 import { UPLOAD_CONTENT_SECURITY_POLICY, applyUploadSecurityHeaders } from '../src/utils/UploadSecurity.js';
 
+process.env.DATABASE_URL ??= 'mysql://user:pass@127.0.0.1:3306/safestorage';
+const { run: getRaw } = await import('../src/routes/files/GetRaw.js');
+const { default: prisma } = await import('../src/structures/database.js');
+
 const nginxConfigPath = fileURLToPath(new URL('../../../container/nginx.conf', import.meta.url));
+const uploadsRootPath = fileURLToPath(new URL('../../../uploads', import.meta.url));
 const uploadedHtml = '<!doctype html><script>fetch("/api/user/me", { credentials: "include" })</script>';
 const uploadedSvg = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(document.domain)</script></svg>';
 
@@ -91,11 +97,63 @@ describe('a file uploaded with the .html/.svg extension cannot run scripts on th
 		assert.equal(res.headers['content-security-policy'], UPLOAD_CONTENT_SECURITY_POLICY);
 	});
 
+	it('keeps the sandbox policy on percent-encoded upload paths', async () => {
+		const res = await app.inject({ method: 'GET', url: '/poc%2Ehtml' });
+
+		assert.equal(res.statusCode, 200);
+		assert.match(String(res.headers['content-type']), /^text\/html/);
+		assert.equal(res.headers['content-security-policy'], UPLOAD_CONTENT_SECURITY_POLICY);
+		assert.equal(res.headers['x-content-type-options'], 'nosniff');
+	});
+
 	it('answers a file that does not exist without the upload headers', async () => {
 		const res = await app.inject({ method: 'GET', url: '/missing.html' });
 
 		assert.equal(res.statusCode, 404);
 		assert.equal(res.headers['access-control-allow-origin'], undefined);
+	});
+});
+
+describe('the raw file route streams local uploads with the sandbox policy', () => {
+	let fileName: string;
+	let app: FastifyInstance;
+	let originalFindFirst: typeof prisma.files.findFirst;
+
+	before(async () => {
+		fileName = `upload-security-test-${process.pid}-${Date.now()}.html`;
+		await writeFile(path.join(uploadsRootPath, fileName), uploadedHtml);
+		originalFindFirst = prisma.files.findFirst;
+		// The raw route looks the file up by uuid; return the fixture without a DB.
+		(prisma.files as any).findFirst = async () => ({
+			name: fileName,
+			original: 'poc.html',
+			type: 'text/html',
+			isS3: false,
+			isWatched: false,
+			quarantine: false,
+			quarantineFile: null
+		});
+
+		app = fastify();
+		app.get('/api/file/:uuid/raw', getRaw as any);
+		await app.ready();
+	});
+
+	after(async () => {
+		await app.close();
+		(prisma.files as any).findFirst = originalFindFirst;
+		await rm(path.join(uploadsRootPath, fileName), { force: true });
+	});
+
+	it('sandboxes an .html served through a percent-encoded route path', async () => {
+		const res = await app.inject({ method: 'GET', url: '/api/file/%61bc/raw' });
+
+		assert.equal(res.statusCode, 200);
+		assert.match(String(res.headers['content-type']), /^text\/html/);
+		assert.equal(res.body, uploadedHtml);
+		assert.equal(res.headers['content-security-policy'], UPLOAD_CONTENT_SECURITY_POLICY);
+		assert.equal(res.headers['x-content-type-options'], 'nosniff');
+		assert.equal(res.headers['access-control-allow-origin'], '*');
 	});
 });
 

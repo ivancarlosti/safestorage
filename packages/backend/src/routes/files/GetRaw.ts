@@ -8,6 +8,7 @@ import { http5xxErrorSchema } from '@/structures/schemas/HTTP5xxError.js';
 import { SETTINGS } from '@/structures/settings.js';
 import { constructFilePublicLink, uploadPath } from '@/utils/File.js';
 import { createPresignedDownloadUrl } from '@/utils/NetworkStorage.js';
+import { applyUploadSecurityHeaders } from '@/utils/UploadSecurity.js';
 
 export const schema = {
 	summary: 'Raw file',
@@ -70,5 +71,10 @@ export const run = async (req: FastifyRequest, res: FastifyReply) => {
 		file.quarantine ? 'quarantine' : file.isWatched ? 'live' : '',
 		file.quarantine ? (file.quarantineFile?.name ?? file.name) : file.name
 	);
+	// This route streams the upload from the application origin, so it needs the
+	// same sandbox headers as /app/uploads and the dev static server. Apply them
+	// unconditionally in the handler: the router may decode an encoded path such
+	// as /api/%66ile/<uuid>/raw before reaching here.
+	applyUploadSecurityHeaders(res);
 	return res.header('content-type', file.type || 'application/octet-stream').send(createReadStream(filePath));
 };
