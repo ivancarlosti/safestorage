@@ -1,6 +1,6 @@
 {
 	"name": "safestorage",
-	"version": "9.1.1",
+	"version": "9.2.0",
 	"description": "Blazing fast file uploader and bunker written in node! 🚀",
 	"private": true,
 	"scripts": {

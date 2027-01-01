@@ -1,3 +1,10 @@
+# [9.2.0](https://github.com/ivancarlosti/safestorage/compare/v9.1.1...v9.2.0) (2027-01-01)
+
+
+### Features
+
+* **backend:** apply pending Prisma migrations automatically on startup ([0cc85e1](https://github.com/ivancarlosti/safestorage/commit/0cc85e1ca271498e325909dc778128e73e1571b3))
+
 ## [9.1.1](https://github.com/ivancarlosti/safestorage/compare/v9.1.0...v9.1.1) (2026-12-29)
 
 
