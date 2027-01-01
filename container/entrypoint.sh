@@ -56,6 +56,10 @@ else
 		attempt=$((attempt + 1))
 		sleep 2
 	done
+
+	# Tell the backend (started by supervisord below) that the schema is already
+	# up to date so it does not invoke `prisma migrate deploy` a second time.
+	export SAFESTORAGE_MIGRATIONS_APPLIED=1
 fi
 
 echo "[entrypoint] Starting SafeStorage (nginx :80, frontend :8001, backend :8000)"

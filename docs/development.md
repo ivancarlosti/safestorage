@@ -31,12 +31,14 @@ cd safestorage
 yarn install
 ```
 
-Then point the backend at a database and create the schema:
+Then point the backend at a database:
 
 ```bash
 export DATABASE_URL="mysql://safestorage:safestorage@127.0.0.1:3306/safestorage"
-yarn migrate        # prisma migrate deploy && prisma generate
+yarn migrate        # optional: prisma migrate deploy && prisma generate
 ```
+
+The backend also applies pending migrations automatically on every start (`yarn dev` included), so an older database is upgraded before the first query. `yarn migrate` remains useful to create the schema or regenerate the Prisma client explicitly.
 
 `DATABASE_URL` is a standard MariaDB/MySQL connection string and the single source of truth: `packages/backend/prisma.config.ts` reads it for the CLI (`prisma migrate`, `prisma generate`) and `src/structures/database.ts` hands it to the `@prisma/adapter-mariadb` driver adapter at runtime. The generated Prisma client is written to `packages/backend/src/generated/prisma` (git-ignored).
 

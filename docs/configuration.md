@@ -13,7 +13,7 @@ SafeStorage is configured in two places:
 | `HOST`                    | backend              | `localhost`             | Interface the API binds to. The container sets `0.0.0.0`.                               |
 | `DATABASE_URL`            | backend / container  | _(none — required)_     | MariaDB/MySQL connection string, e.g. `mysql://user:password@host:3306/safestorage`.     |
 | `SHADOW_DATABASE_URL`     | Prisma CLI (dev)     | _(none)_                | Optional throwaway database for `prisma migrate dev`. Never used by `migrate deploy`.    |
-| `SKIP_MIGRATIONS`         | container entrypoint | _(unset)_               | If set to any non-empty value, the entrypoint skips `prisma migrate deploy` on start.   |
+| `SKIP_MIGRATIONS`         | backend / entrypoint | _(unset)_               | If set to any non-empty value, automatic migration on start is disabled on both.        |
 | `DB_WAIT_ATTEMPTS`        | container entrypoint | `60`                    | How many times (every 2 s) the entrypoint retries the migrations while the database boots. |
 | `NGINX_WAIT_ATTEMPTS`     | container nginx      | `60`                    | How many times (every 2 s) `start-nginx.sh` waits for the backend and the frontend before starting nginx. |
 | `SAFESTORAGE_VERSION`     | backend / frontend   | `dev`                   | Release version stamp, shown in `/api/version`, the admin panel and the startup banner. |
@@ -26,7 +26,7 @@ SafeStorage is configured in two places:
 | `ACCOUNT_PASSWORD`        | backend              | _(none)_                | Comma-separated passwords matched to `ACCOUNT_LOGIN` (a bcrypt hash is accepted).       |
 | `KEYCLOAK_BASE_URL` … `KEYCLOAK_RESTRICT` | backend  | _(none)_                | OIDC provider settings, required by `AUTH_METHOD=keycloak` — see [Authentication](#authentication). |
 
-> **A note on migrations:** the container runs `prisma migrate deploy` automatically on every start (unless `SKIP_MIGRATIONS` is set), retrying while the database is still booting. You normally never need to run migrations by hand; set `SKIP_MIGRATIONS` only if you apply the SQL yourself. If the target database does not exist yet, `migrate deploy` creates it as long as the user in `DATABASE_URL` is allowed to.
+> **A note on migrations:** every backend start applies pending Prisma migrations (`prisma migrate deploy`) automatically before the app touches the database, so old schemas are upgraded in place; the container entrypoint runs the same command first and retries while the database is still booting. `SKIP_MIGRATIONS` disables both. You normally never need to run migrations by hand; set `SKIP_MIGRATIONS` only if you apply the SQL yourself. If the target database does not exist yet, `migrate deploy` creates it as long as the user in `DATABASE_URL` is allowed to.
 
 The Docker Compose stacks read a `.env` file — see [`docker/.env.example`](../docker/.env.example) for the deployment-flavoured view of `DATABASE_URL`, `SAFESTORAGE_PORT`, `SAFESTORAGE_TAG`, `ACCOUNT_LOGIN`, `ACCOUNT_PASSWORD` and the authentication variables below.
 

@@ -13,6 +13,7 @@ import Routes from './structures/routes.js';
 import { SETTINGS, loadSettings } from './structures/settings.js';
 import Docs from './utils/Docs.js';
 import { log, logError } from './utils/Logger.js';
+import { applyDatabaseMigrations } from './utils/Migrations.js';
 import Requirements from './utils/Requirements.js';
 import { cleanExpiredSessions } from './utils/Session.js';
 import { jumpstartStatistics } from './utils/StatsGenerator.js';
@@ -66,6 +67,9 @@ const start = async () => {
 	server.log.info(`Running SafeStorage v${VERSION}`);
 	// Check the environment has all the requirements before running safestorage
 	await Requirements(server.log);
+
+	// Bring older database schemas up to date before touching any table
+	await applyDatabaseMigrations(server.log);
 
 	// Create the settings in the database
 	await loadSettings();
